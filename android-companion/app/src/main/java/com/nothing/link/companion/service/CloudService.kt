@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.util.Log
@@ -26,10 +27,13 @@ class CloudService : Service() {
         private const val TAG = "NothingLink:Cloud"
         private const val CHANNEL_ID = "nothing_link_cloud"
         private const val NOTIF_ID = 1001
+        const val ACTION_RELOAD_AUTH = "com.nothing.link.companion.RELOAD_AUTH"
 
         var currentDeviceId: String = "NL-F33E:7C0C:8465"
             private set
         var isConnectedToCloud = false
+            private set
+        var cloudUserEmail: String = "Guest Mode"
             private set
         var currentTransport = "5G Cellular"
             private set
@@ -100,26 +104,27 @@ class CloudService : Service() {
     private fun startCloudSync() {
         scope.launch {
             val auth = FirebaseAuth.getInstance()
-            if (auth.currentUser == null) {
-                // Anonymous or silent sign-in
-                try {
-                    auth.signInAnonymously().await()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Auth sign-in attempt: ${e.message}")
+            val user = auth.currentUser
+            if (user != null && !user.isAnonymous && !user.email.isNullOrBlank()) {
+                cloudUserEmail = user.email!!
+            } else {
+                // Only sign in anonymously if no user at all
+                if (user == null) {
+                    try {
+                        auth.signInAnonymously().await()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Auth sign-in attempt: ${e.message}")
+                    }
                 }
+                cloudUserEmail = auth.currentUser?.email ?: "Tap to Sign In"
             }
 
             val uid = auth.currentUser?.uid ?: "8ZvlPzLoNwTlXGVVdcpOOVUDKCs1"
             isConnectedToCloud = true
-            updateNotification("Active • ID: $currentDeviceId")
+            updateNotification("Active ($cloudUserEmail) • $currentDeviceId")
 
-            // 1. Start presence heartbeat
             startHeartbeat(uid)
-
-            // 2. Listen for incoming sessions (WebRTC ADB Tunnel)
             listenForIncomingSessions(uid)
-
-            // 3. Listen for direct commands (Remote Hotspot Activation)
             listenForCommands(uid)
         }
     }
@@ -148,8 +153,12 @@ class CloudService : Service() {
                 while (addresses.hasMoreElements()) {
                     val addr = addresses.nextElement()
                     if (!addr.isLoopbackAddress && addr is Inet4Address) {
-                        ip = addr.hostAddress ?: ip
-                        break
+                        val candidate = addr.hostAddress ?: continue
+                        ip = candidate
+                        // Prefer private hotspot/LAN address if present
+                        if (candidate.startsWith("10.") || candidate.startsWith("192.168.")) {
+                            break
+                        }
                     }
                 }
             }
@@ -164,13 +173,20 @@ class CloudService : Service() {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             val db = FirebaseFirestore.getInstance()
+            val modelName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifEmpty { "Nothing Phone" }
+            val osVer = "Android ${Build.VERSION.RELEASE}"
+
             while (isActive) {
                 val (transport, ip) = getNetworkInfo()
+                if (ShizukuManager.hasShizukuPermission()) {
+                    isHotspotActive = ShizukuManager.isHotspotCurrentlyActive()
+                }
                 try {
                     val presenceData = hashMapOf(
                         "deviceId" to currentDeviceId,
-                        "deviceModel" to "Nothing Phone (2a) Plus",
-                        "osVersion" to "Nothing OS 5.0 (Android 16)",
+                        "deviceModel" to modelName,
+                        "platform" to "android",
+                        "osVersion" to osVer,
                         "state" to "active",
                         "transport" to transport,
                         "localIp" to ip,
@@ -240,10 +256,17 @@ class CloudService : Service() {
                         }
                     }
                     "DISABLE_HOTSPOT", "HOTSPOT_OFF" -> {
-                        val result = ShizukuManager.setHotspotEnabled(false)
-                        if (result.isSuccess) {
-                            isHotspotActive = false
-                            Log.i(TAG, "Hotspot turned OFF successfully!")
+                        if (ShizukuManager.hasShizukuPermission()) {
+                            val result = ShizukuManager.setHotspotEnabled(false)
+                            if (result.isSuccess) {
+                                isHotspotActive = false
+                                Log.i(TAG, "Hotspot turned OFF successfully!")
+                            }
+                        }
+                    }
+                    "ENABLE_ADB_5555" -> {
+                        if (ShizukuManager.hasShizukuPermission()) {
+                            ShizukuManager.enableAdbTcpip()
                         }
                     }
                     "UNLOCK_PHONE" -> {
@@ -251,7 +274,6 @@ class CloudService : Service() {
                     }
                 }
 
-                // Mark command handled
                 snapshot.reference.update(
                     mapOf(
                         "handled" to true,

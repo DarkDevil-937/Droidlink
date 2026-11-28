@@ -46,3 +46,6 @@ windows-app/obj/
 windows-app/out/
 windows-app/out_self/
 *.pdb
+
+windows-setup/bin/
+windows-setup/obj/

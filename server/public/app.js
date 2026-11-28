@@ -121,8 +121,8 @@ function listenToCloudPresence(uid) {
     snapshot.forEach((docSnap) => {
       const data = docSnap.data();
       const devId = data.deviceId || docSnap.id;
-      // Skip the desktop PC record
-      if (devId !== 'NL-D1F9:8B2A:920E') {
+      // Skip desktop PC records
+      if (devId !== 'NL-D1F9:8B2A:920E' && data.platform !== 'windows') {
         bestPhone = { id: devId, ...data };
       }
     });
@@ -130,6 +130,9 @@ function listenToCloudPresence(uid) {
     if (bestPhone) {
       activePhoneRecord = bestPhone;
       activePhoneId = bestPhone.id;
+      if (bestPhone.deviceModel) {
+        deviceTitle.textContent = bestPhone.deviceModel.toUpperCase();
+      }
       const is5G = bestPhone.transport === 'CELLULAR' || (bestPhone.localIp && bestPhone.localIp.startsWith('192.0.0'));
       
       if (is5G) {
@@ -137,7 +140,7 @@ function listenToCloudPresence(uid) {
         specConnection.textContent = `5G Cellular (${bestPhone.localIp || 'Remote'})`;
       } else {
         deviceSub.textContent = `Direct Wi-Fi Hotspot (${bestPhone.localIp || '2ms'}) • Ultra-Low Latency`;
-        specConnection.textContent = `Hotspot (${bestPhone.localIp || '10.38.115.80'})`;
+        specConnection.textContent = `Hotspot (${bestPhone.localIp || 'Direct'})`;
       }
       specChannel.textContent = 'P2P Tunnel Ready';
     }

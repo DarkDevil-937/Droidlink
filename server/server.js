@@ -72,33 +72,34 @@ function runAdb(args) {
   });
 }
 
-let cachedGateway = null;
+let cachedGateways = [];
 let lastGwCheckTime = 0;
 
-async function getCachedGateway() {
+async function getCachedGateways() {
   const now = Date.now();
-  if (cachedGateway !== null && (now - lastGwCheckTime < 10000)) {
-    return cachedGateway;
+  if (cachedGateways.length > 0 && (now - lastGwCheckTime < 8000)) {
+    return cachedGateways;
   }
   lastGwCheckTime = now;
   try {
-    const gw = await new Promise((resolve) => {
+    const gws = await new Promise((resolve) => {
       exec(`route print 0.0.0.0`, { windowsHide: true }, (err, stdout) => {
-        if (!stdout) return resolve('');
+        if (!stdout) return resolve([]);
+        const found = [];
         const lines = stdout.split(/\r?\n/);
         for (const line of lines) {
           const parts = line.trim().split(/\s+/);
-          if (parts[0] === '0.0.0.0' && parts[1] === '0.0.0.0' && parts[2]) {
-            return resolve(parts[2]);
+          if (parts[0] === '0.0.0.0' && parts[1] === '0.0.0.0' && parts[2] && /^\d+\.\d+\.\d+\.\d+$/.test(parts[2])) {
+            if (!found.includes(parts[2])) found.push(parts[2]);
           }
         }
-        resolve('');
+        resolve(found);
       });
     });
-    cachedGateway = gw;
-    return gw;
+    cachedGateways = gws;
+    return gws;
   } catch (e) {
-    return '';
+    return [];
   }
 }
 
@@ -117,38 +118,41 @@ async function findPhoneTarget() {
     }
   }
 
-  // 2. Check Hotspot Default Gateway (e.g. 10.38.115.80:5555 or 192.168.43.1:5555)
+  // 2. Check Hotspot Default Gateways & configured WirelessIp
   try {
-    const gw = await getCachedGateway();
-    if (gw && gw !== '192.168.1.1' && gw !== '0.0.0.0') {
-      const open = await testTcpPort(gw, 5555, 300);
-      if (open) {
-        await runAdb(['connect', `${gw}:5555`]);
-        return { target: `${gw}:5555`, type: 'Mobile Hotspot Gateway (2ms)', isLocal: true };
+    const gws = await getCachedGateways();
+    const confIp = getSetting('Network', 'WirelessIp', '');
+    const candidates = [...gws];
+    if (confIp && !candidates.includes(confIp)) candidates.push(confIp);
+    for (const fb of ['192.168.43.1', '192.168.137.1']) {
+      if (!candidates.includes(fb)) candidates.push(fb);
+    }
+
+    for (const gw of candidates) {
+      if (gw && gw !== '0.0.0.0' && gw !== '192.168.1.1') {
+        const open = await testTcpPort(gw, 5555, 250);
+        if (open) {
+          await runAdb(['connect', `${gw}:5555`]);
+          return { target: `${gw}:5555`, type: `Mobile Hotspot (${gw})`, isLocal: true };
+        }
       }
     }
   } catch (e) {}
 
-  // 3. Check 192.168.43.1 standard Android hotspot
-  if (await testTcpPort('192.168.43.1', 5555, 300)) {
-    await runAdb(['connect', '192.168.43.1:5555']);
-    return { target: '192.168.43.1:5555', type: 'Android Hotspot Gateway (192.168.43.1)', isLocal: true };
-  }
-
-  // 4. Check active wireless targets already in adb table
+  // 3. Check active wireless targets already in adb table
   for (const line of lines) {
     const parts = line.split(/\s+/);
     const serial = parts[0];
     const state = parts[1];
     if (state === 'device' && serial.includes(':')) {
       const [ip, portStr] = serial.split(':');
-      if (await testTcpPort(ip, parseInt(portStr, 10), 350)) {
+      if (await testTcpPort(ip, parseInt(portStr, 10), 300)) {
         return { target: serial, type: `Wireless ADB (${serial})`, isLocal: true };
       }
     }
   }
 
-  // 5. Check Cloud WebRTC ADB Tunnel (localhost:5556) only if active
+  // 4. Check Cloud WebRTC ADB Tunnel (localhost:5556) only if active
   if (activeTunnelWs && activeTunnelWs.readyState === 1) {
     return { target: `127.0.0.1:${ADB_TUNNEL_PORT}`, type: 'Firebase Cloud P2P Tunnel (Remote 5G)', isLocal: false };
   }
@@ -156,81 +160,126 @@ async function findPhoneTarget() {
   return null;
 }
 
-// Perform automated phone unlock
+// Perform automated phone unlock reading Security settings from settings.ini
 async function performUnlock(target) {
   const serialArgs = target ? ['-s', target] : [];
-  console.log(`[Unlock] Initiating unlock for target: ${target || 'default'}`);
+  console.log(`[Unlock] Checking lockstate for target: ${target || 'default'}`);
 
-  // 1. Wake screen
-  await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '224']);
-  await new Promise(r => setTimeout(r, 200));
-
-  // 2. Dismiss fingerprint / bring up bouncer
-  await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '82']);
-  await new Promise(r => setTimeout(r, 350));
-  await runAdb([...serialArgs, 'shell', 'input', 'swipe', '540', '1800', '540', '500', '150']);
-  await new Promise(r => setTimeout(r, 450));
-
-  // 3. Inject pattern vector 159873 via unlock.sh
-  const unlockSh = path.join(ROOT_DIR, 'core', 'unlock.sh');
-  if (fs.existsSync(unlockSh)) {
-    await runAdb([...serialArgs, 'push', unlockSh, '/data/local/tmp/unlock.sh']);
-    await runAdb([...serialArgs, 'shell', 'chmod', '+x', '/data/local/tmp/unlock.sh']);
-    await runAdb([...serialArgs, 'shell', 'sh', '/data/local/tmp/unlock.sh']);
-  } else {
-    // Direct shell motionevent stroke
-    const strokeCmd = `
-sendevent /dev/input/event2 3 57 1
-sendevent /dev/input/event2 3 53 247; sendevent /dev/input/event2 3 54 1163; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 540; sendevent /dev/input/event2 3 54 1456; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 833; sendevent /dev/input/event2 3 54 1750; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 540; sendevent /dev/input/event2 3 54 1750; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 247; sendevent /dev/input/event2 3 54 1750; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 540; sendevent /dev/input/event2 3 54 1456; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 53 833; sendevent /dev/input/event2 3 54 1163; sendevent /dev/input/event2 0 0 0
-sleep 0.05
-sendevent /dev/input/event2 3 57 -1; sendevent /dev/input/event2 0 0 0
-`;
-    await runAdb([...serialArgs, 'shell', strokeCmd]);
+  const preCheck = await runAdb([...serialArgs, 'shell', 'dumpsys', 'window', 'policy']);
+  const isLocked = preCheck.stdout.includes('showing=true') && !preCheck.stdout.includes('mKeyguardUnlocked=true');
+  if (!isLocked) {
+    console.log('[Unlock] Device already unlocked.');
+    return { success: true };
   }
 
-  // 4. Verify status
+  const lockType = (getSetting('Security', 'LockType', 'pattern') || 'pattern').toLowerCase();
+  const lockCode = getSetting('Security', 'LockCode', '');
+  const pattern = getSetting('Security', 'Pattern', '159873') || '159873';
+
+  // 1. Wake screen and swipe up to expose bouncer
+  await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '224']);
+  await new Promise(r => setTimeout(r, 150));
+  await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '82']);
+  await new Promise(r => setTimeout(r, 250));
+  await runAdb([...serialArgs, 'shell', 'input', 'swipe', '540', '1800', '540', '500', '150']);
+  await new Promise(r => setTimeout(r, 350));
+
+  if (lockType === 'none') {
+    console.log('[Unlock] Mode: NONE/SWIPE');
+  } else if (lockType === 'pin' || lockType === 'password') {
+    if (lockCode) {
+      await runAdb([...serialArgs, 'shell', 'input', 'text', lockCode]);
+      await new Promise(r => setTimeout(r, 150));
+      await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '66']);
+    }
+  } else {
+    // Dynamic pattern generation scaled by display resolution
+    const wmRes = await runAdb([...serialArgs, 'shell', 'wm', 'size']);
+    let scaleX = 1.0, scaleY = 1.0;
+    const m = wmRes.stdout.match(/(\d+)x(\d+)/);
+    if (m) {
+      scaleX = parseInt(m[1], 10) / 1080.0;
+      scaleY = parseInt(m[2], 10) / 2412.0;
+    }
+
+    const dotMap = {
+      '1': [Math.round(247 * scaleX), Math.round(1163 * scaleY)],
+      '2': [Math.round(540 * scaleX), Math.round(1163 * scaleY)],
+      '3': [Math.round(833 * scaleX), Math.round(1163 * scaleY)],
+      '4': [Math.round(247 * scaleX), Math.round(1456 * scaleY)],
+      '5': [Math.round(540 * scaleX), Math.round(1456 * scaleY)],
+      '6': [Math.round(833 * scaleX), Math.round(1456 * scaleY)],
+      '7': [Math.round(247 * scaleX), Math.round(1750 * scaleY)],
+      '8': [Math.round(540 * scaleX), Math.round(1750 * scaleY)],
+      '9': [Math.round(833 * scaleX), Math.round(1750 * scaleY)],
+    };
+
+    const cmds = ['#!/system/bin/sh'];
+    if (pattern.length > 0 && dotMap[pattern[0]]) {
+      const first = dotMap[pattern[0]];
+      cmds.push(`cmd input motionevent DOWN ${first[0]} ${first[1]}`);
+      for (let i = 0; i < pattern.length - 1; i++) {
+        const p1 = dotMap[pattern[i]];
+        const p2 = dotMap[pattern[i + 1]];
+        if (p1 && p2) {
+          for (let step = 1; step <= 4; step++) {
+            const ix = Math.round(p1[0] + (p2[0] - p1[0]) * (step / 4.0));
+            const iy = Math.round(p1[1] + (p2[1] - p1[1]) * (step / 4.0));
+            cmds.push(`cmd input motionevent MOVE ${ix} ${iy}`);
+          }
+        }
+      }
+      const last = dotMap[pattern[pattern.length - 1]];
+      cmds.push(`cmd input motionevent UP ${last[0]} ${last[1]}`);
+    }
+
+    const tmpSh = path.join(require('os').tmpdir(), 'nothing_server_unlock.sh');
+    fs.writeFileSync(tmpSh, cmds.join('\n') + '\n', 'ascii');
+    await runAdb([...serialArgs, 'push', tmpSh, '/data/local/tmp/unlock.sh']);
+    await runAdb([...serialArgs, 'shell', 'chmod', '755', '/data/local/tmp/unlock.sh']);
+    await runAdb([...serialArgs, 'shell', 'sh', '/data/local/tmp/unlock.sh']);
+    try { fs.unlinkSync(tmpSh); } catch (e) {}
+  }
+
+  await new Promise(r => setTimeout(r, 300));
   const check = await runAdb([...serialArgs, 'shell', 'dumpsys', 'window', 'policy']);
   const unlocked = check.stdout.includes('mKeyguardUnlocked=true') || check.stdout.includes('showing=false');
   console.log(`[Unlock] Result: ${unlocked ? 'SUCCESS' : 'ATTEMPTED'}`);
   return { success: unlocked };
 }
 
-// Remotely turn on hotspot
+// Remotely turn on hotspot safely (checks tethering state first so it won't toggle off)
 async function turnOnHotspot(target) {
   const serialArgs = target ? ['-s', target] : [];
   console.log(`[Hotspot] Enabling hotspot on target: ${target || 'default'}`);
 
-  // Wake and unlock
-  try {
-    await performUnlock(target);
-  } catch (e) {}
-  await new Promise(r => setTimeout(r, 400));
+  const checkHotspot = async () => {
+    const dump = await runAdb([...serialArgs, 'shell', 'dumpsys', 'tethering']);
+    return /ap\d+\s+-\s+TetheredState/i.test(dump.stdout);
+  };
 
-  // Method 1: Android shell command
-  try {
-    await runAdb([...serialArgs, 'shell', 'cmd', 'connectivity', 'set-wifi-tethering', 'enabled']);
-  } catch (e) {}
+  if (await checkHotspot()) {
+    console.log('[Hotspot] Hotspot already active!');
+    return { success: true, alreadyActive: true };
+  }
 
-  // Method 2: Launch Tether Settings & tap switch at (948, 1066)
-  try {
-    await runAdb([...serialArgs, 'shell', 'am', 'start', '-a', 'android.settings.TETHER_SETTINGS']);
-    await new Promise(r => setTimeout(r, 800));
-    await runAdb([...serialArgs, 'shell', 'input', 'tap', '948', '1066']);
-    await new Promise(r => setTimeout(r, 800));
-    await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '3']);
-  } catch (e) {}
+  try { await performUnlock(target); } catch (e) {}
+  await new Promise(r => setTimeout(r, 350));
+
+  // Method 1: Android shell connectivity command
+  await runAdb([...serialArgs, 'shell', 'cmd', 'connectivity', 'set-wifi-tethering', 'enabled']);
+  await new Promise(r => setTimeout(r, 700));
+
+  if (await checkHotspot()) {
+    return { success: true };
+  }
+
+  // Method 2: Launch Tether Settings & tap switch fallback
+  await runAdb([...serialArgs, 'shell', 'am', 'start', '-a', 'android.settings.TETHER_SETTINGS']);
+  await new Promise(r => setTimeout(r, 750));
+  await runAdb([...serialArgs, 'shell', 'input', 'tap', '948', '1066']);
+  await new Promise(r => setTimeout(r, 700));
+  await runAdb([...serialArgs, 'shell', 'input', 'keyevent', '3']);
 
   return { success: true };
 }
@@ -269,6 +318,9 @@ async function startMirroring({ screenOff = true, target = null }) {
     await runAdb([...serialArgs, 'shell', 'settings', 'put', 'secure', 'navigation_mode', '0']);
   } catch (e) {}
 
+  const maxFps = getSetting('Display', 'MaxFps', '120') || '120';
+  const videoCodec = getSetting('Display', 'VideoCodec', 'h265') || 'h265';
+
   // 3. Assemble Scrcpy arguments
   const scrcpyArgs = [
     '-s', serial,
@@ -282,7 +334,7 @@ async function startMirroring({ screenOff = true, target = null }) {
   }
 
   if (phone.isLocal) {
-    scrcpyArgs.push('--max-fps=120', '--video-codec=h265', '--video-bit-rate=16M');
+    scrcpyArgs.push(`--max-fps=${maxFps}`, `--video-codec=${videoCodec}`, '--video-bit-rate=16M');
   } else {
     scrcpyArgs.push('--max-fps=60', '--video-codec=h264', '--video-bit-rate=4M');
   }

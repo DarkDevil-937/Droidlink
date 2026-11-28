@@ -2,7 +2,6 @@ package com.nothing.link.companion
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,8 +25,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
 import com.nothing.link.companion.service.CloudService
 import com.nothing.link.companion.service.NothingAccessibilityService
 import com.nothing.link.companion.service.ShizukuManager
@@ -37,7 +40,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Start Cloud Sync Service in background
         val serviceIntent = Intent(this, CloudService::class.java)
         startForegroundService(serviceIntent)
 
@@ -54,15 +56,27 @@ fun NothingLinkApp(context: Context) {
     var hasA11y by remember { mutableStateOf(NothingAccessibilityService.instance != null) }
     var isHotspotOn by remember { mutableStateOf(CloudService.isHotspotActive) }
     var awayModeBlackScreen by remember { mutableStateOf(false) }
+
+    var cloudEmail by remember { mutableStateOf(CloudService.cloudUserEmail) }
+    var isSignedInWithEmail by remember {
+        val u = FirebaseAuth.getInstance().currentUser
+        mutableStateOf(u != null && !u.isAnonymous && !u.email.isNullOrBlank())
+    }
+    var showLoginDialog by remember { mutableStateOf(false) }
+    var showPatternDialog by remember { mutableStateOf(false) }
+    var savedPattern by remember { mutableStateOf(NothingAccessibilityService.getSavedPattern(context)) }
+
     val scope = rememberCoroutineScope()
 
-    // Periodic status refresh
     LaunchedEffect(Unit) {
         while (true) {
             hasShizuku = ShizukuManager.hasShizukuPermission()
             isShizukuRunning = ShizukuManager.isShizukuRunning()
             hasA11y = NothingAccessibilityService.instance != null
             isHotspotOn = CloudService.isHotspotActive
+            val u = FirebaseAuth.getInstance().currentUser
+            isSignedInWithEmail = (u != null && !u.isAnonymous && !u.email.isNullOrBlank())
+            cloudEmail = if (isSignedInWithEmail) u!!.email!! else CloudService.cloudUserEmail
             delay(1500)
         }
     }
@@ -114,7 +128,7 @@ fun NothingLinkApp(context: Context) {
                 )
             }
 
-            // Cloud Presence Card
+            // Cloud Presence Card (Tap to Sign In / Switch Account)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -125,16 +139,23 @@ fun NothingLinkApp(context: Context) {
                         )
                     )
                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                    .clickable { showLoginDialog = true }
                     .padding(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "CLOUD LINK • nihilhrishikesh@gmail.com",
-                        color = Color(0xFF34D399),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isSignedInWithEmail) "CLOUD LINK • $cloudEmail" else "CLOUD LINK • TAP TO SIGN IN",
+                            color = if (isSignedInWithEmail) Color(0xFF34D399) else Color(0xFFFACC15),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     Text(
                         text = "Device: ${CloudService.currentDeviceId}",
                         color = Color.White,
@@ -162,36 +183,37 @@ fun NothingLinkApp(context: Context) {
                             ShizukuManager.requestShizukuPermission()
                         } else {
                             val targetState = !isHotspotOn
-                            val res = ShizukuManager.setHotspotEnabled(targetState)
-                            if (res.isSuccess) {
-                                isHotspotOn = targetState
-                                Toast.makeText(
-                                    context,
-                                    if (targetState) "Wi-Fi Hotspot Activated!" else "Hotspot Turned Off",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                // Accessibility fallback
-                                val a11y = NothingAccessibilityService.instance
-                                if (a11y != null) {
-                                    val tetherIntent = Intent("android.settings.TETHER_SETTINGS").apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    context.startActivity(tetherIntent)
-                                    scope.launch {
-                                        delay(600)
-                                        a11y.toggleHotspotSwitch()
-                                        delay(500)
-                                        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                                            addCategory(Intent.CATEGORY_HOME)
-                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            scope.launch(Dispatchers.IO) {
+                                val res = ShizukuManager.setHotspotEnabled(targetState)
+                                withContext(Dispatchers.Main) {
+                                    if (res.isSuccess) {
+                                        isHotspotOn = targetState
+                                        Toast.makeText(
+                                            context,
+                                            if (targetState) "Wi-Fi Hotspot Activated!" else "Hotspot Turned Off",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        val a11y = NothingAccessibilityService.instance
+                                        if (a11y != null) {
+                                            val tetherIntent = Intent("android.settings.TETHER_SETTINGS").apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(tetherIntent)
+                                            delay(600)
+                                            a11y.toggleHotspotSwitch()
+                                            delay(500)
+                                            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                                                addCategory(Intent.CATEGORY_HOME)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            context.startActivity(homeIntent)
+                                            isHotspotOn = targetState
+                                            Toast.makeText(context, "Hotspot Toggled!", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "Error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                                         }
-                                        context.startActivity(homeIntent)
                                     }
-                                    isHotspotOn = targetState
-                                    Toast.makeText(context, "Hotspot Toggled!", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    Toast.makeText(context, "Error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
@@ -220,7 +242,7 @@ fun NothingLinkApp(context: Context) {
                 }
             }
 
-            // Permissions Card (Shizuku + Accessibility)
+            // Permissions & Wireless ADB Card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -240,7 +262,7 @@ fun NothingLinkApp(context: Context) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Shizuku Shell Access",
                                 color = Color.White,
@@ -262,27 +284,79 @@ fun NothingLinkApp(context: Context) {
                         )
                     }
 
-                    Divider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                    // Enable Wireless ADB Port 5555 Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (!hasShizuku) {
+                                    Toast.makeText(context, "Grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
+                                    ShizukuManager.requestShizukuPermission()
+                                } else {
+                                    scope.launch(Dispatchers.IO) {
+                                        val res = ShizukuManager.enableAdbTcpip()
+                                        withContext(Dispatchers.Main) {
+                                            if (res.isSuccess) {
+                                                Toast.makeText(context, "Wireless ADB Port 5555 Active!", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                Toast.makeText(context, "ADB error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Wireless ADB (Port 5555)",
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "Tap to start wireless ADB without USB cable",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 12.sp
+                            )
+                        }
+                        Text(
+                            text = "ENABLE",
+                            color = Color(0xFF38BDF8),
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
                     // Accessibility Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                if (hasA11y) {
+                                    showPatternDialog = true
+                                } else {
+                                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                }
                             },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Auto-Unlock (Pattern 159873)",
+                                text = "Auto-Unlock (Pattern $savedPattern)",
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = if (hasA11y) "Active • Screen automatically unlocks" else "Tap to enable in Accessibility Settings",
+                                text = if (hasA11y) "Active • Tap to change pattern" else "Tap to enable in Accessibility Settings",
                                 color = Color.White.copy(alpha = 0.5f),
                                 fontSize = 12.sp
                             )
@@ -313,7 +387,7 @@ fun NothingLinkApp(context: Context) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Away Mode (OLED Pure Black)",
                             color = Color.White,
@@ -353,5 +427,127 @@ fun NothingLinkApp(context: Context) {
                 )
             }
         }
+    }
+
+    // Cloud Sign-In Dialog
+    if (showLoginDialog) {
+        var emailInput by remember { mutableStateOf(if (isSignedInWithEmail) cloudEmail else "nihalhrishikesh@gmail.com") }
+        var passInput by remember { mutableStateOf("") }
+        var authStatus by remember { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = { showLoginDialog = false },
+            containerColor = Color(0xFF141418),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = { Text("Firebase Cloud Sign-In", fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        "Sign in with the same account used on your PC Web Dashboard for 5G cross-network sync.",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it },
+                        label = { Text("Email") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
+                    )
+                    OutlinedTextField(
+                        value = passInput,
+                        onValueChange = { passInput = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
+                    )
+                    if (authStatus.isNotEmpty()) {
+                        Text(authStatus, color = Color(0xFFD71921), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val em = emailInput.trim()
+                    val pw = passInput
+                    if (em.isEmpty() || pw.isEmpty()) {
+                        authStatus = "Enter email and password."
+                        return@TextButton
+                    }
+                    FirebaseAuth.getInstance().signInWithEmailAndPassword(em, pw)
+                        .addOnSuccessListener {
+                            context.startForegroundService(Intent(context, CloudService::class.java))
+                            Toast.makeText(context, "Signed in as $em", Toast.LENGTH_SHORT).show()
+                            showLoginDialog = false
+                        }
+                        .addOnFailureListener { err ->
+                            authStatus = err.message ?: "Sign in failed."
+                        }
+                }) {
+                    Text("SIGN IN", color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLoginDialog = false }) {
+                    Text("CANCEL", color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+        )
+    }
+
+    // Pattern Editor Dialog
+    if (showPatternDialog) {
+        var patInput by remember { mutableStateOf(savedPattern) }
+        AlertDialog(
+            onDismissRequest = { showPatternDialog = false },
+            containerColor = Color(0xFF141418),
+            titleContentColor = Color.White,
+            textContentColor = Color.White,
+            title = { Text("Set Auto-Unlock Pattern", fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Enter 3x3 grid digits (1-9):\n1 2 3\n4 5 6\n7 8 9",
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        color = Color.White.copy(alpha = 0.7f)
+                    )
+                    OutlinedTextField(
+                        value = patInput,
+                        onValueChange = { patInput = it.filter { c -> c in '1'..'9' } },
+                        label = { Text("Pattern Sequence") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    NothingAccessibilityService.savePattern(context, patInput)
+                    savedPattern = NothingAccessibilityService.getSavedPattern(context)
+                    Toast.makeText(context, "Pattern updated: $savedPattern", Toast.LENGTH_SHORT).show()
+                    showPatternDialog = false
+                }) {
+                    Text("SAVE", color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPatternDialog = false }) {
+                    Text("CLOSE", color = Color.White.copy(alpha = 0.6f))
+                }
+            }
+        )
     }
 }

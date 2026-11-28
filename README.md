@@ -23,18 +23,16 @@ A high-performance wireless screen mirroring and remote control system tailored 
 
 ## 🚀 Quick Start
 
-### 1. Launch Nothing Link
-Simply double-click **`NothingLink.exe`**.
+### 1. First-Time Setup (1-Click Windows Installer)
+1. Double-click **`NothingLink-Setup.exe`** (works cleanly on Windows 10 & Windows 11 with zero extra runtimes!).
+2. Plug your Nothing Phone into your PC via USB cable (with **USB Debugging** enabled in Developer Options) and tap **Allow USB debugging** on your phone.
+3. Choose your Lock Screen Auto-Unlock mode (**Pattern**, **PIN**, **Password**, or **Swipe/None**) and click **`START ONE-CLICK SETUP & INSTALL`**.
+4. The setup wizard automatically downloads Scrcpy/ADB and the companion APK (if missing), installs the app to your phone, grants Shizuku & Accessibility permissions, starts Shizuku, opens Wireless ADB port `5555`, and optionally creates a Desktop shortcut.
 
-### 2. First-Time Setup (1-Click)
-1. Plug your Nothing Phone into your PC via USB cable (with USB Debugging enabled).
-2. Click **`1-Click Setup`** inside the app.
-3. The app automatically installs the companion APK, grants Shizuku and accessibility permissions, whitelists battery, and opens wireless ADB on port 5555.
-
-### 3. Daily Wireless Usage
-1. Connect your PC Wi-Fi to your phone's Wi-Fi Hotspot.
-2. Open **`NothingLink.exe`** and click **`⚡ MIRROR (SCREEN OFF)`**.
-3. The app automatically wakes and unlocks your phone (Pattern, PIN, Password, or Swipe) and starts 120 FPS hardware H.265 mirroring with the physical phone screen completely black.
+### 2. Daily Wireless Usage
+1. Connect your PC Wi-Fi to your phone's Wi-Fi Hotspot (or plug in USB).
+2. Open **`NothingLink.exe`** and click **`MIRROR (SCREEN OFF)`**.
+3. The app automatically detects your phone's active Hotspot gateway IP, wakes and unlocks your phone hands-free, and starts 120 FPS hardware H.265 mirroring with the physical phone screen completely black.
 
 ---
 
@@ -67,7 +65,7 @@ The unified Windows program includes:
 
 ## ⚙️ Configuration
 
-Settings can be customized in `settings.ini` or configured interactively during `Setup.bat`:
+Settings can be customized inside `NothingLink.exe`, during `NothingLink-Setup.exe`, or directly in `settings.ini`:
 
 ```ini
 [Network]
@@ -108,14 +106,16 @@ Pattern=159873
 ## 📁 Project Structure
 
 ```text
-├── NothingLink.exe             # Unified Windows Desktop Program
+├── NothingLink-Setup.exe       # Native Windows 1-Click Installer & Setup Wizard
+├── NothingLink.exe             # Unified Windows Desktop Program (Control Hub)
 ├── settings.ini                # Runtime configuration (Network, Display, Security)
-├── windows-app/                # Windows .NET 10 desktop application source code
+├── windows-app/                # Windows WPF Control Hub source code (.NET 4.7.2)
+├── windows-setup/              # Windows Setup Wizard source code (.NET 4.7.2)
 ├── android-companion/          # Android companion app source code (Nothing OS 5.0)
 ├── bin/scrcpy/                 # Portable ADB and Scrcpy runtime
-├── companion/                  # Precompiled companion APK
-├── core/                       # Core engine scripts (PowerShell & Shell)
-└── server/                     # Web dashboard server
+├── companion/                  # Companion APK folder
+├── core/                       # Core automation helpers
+└── server/                     # Cloud Web Dashboard server (Firebase + WebRTC)
 ```
 
 ---

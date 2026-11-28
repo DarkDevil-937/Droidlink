@@ -64,15 +64,34 @@ object ShizukuManager {
         }
     }
 
+    fun isHotspotCurrentlyActive(): Boolean {
+        val check = executeCommand("dumpsys tethering | grep -E 'ap[0-9].*TetheredState'")
+        return check.isSuccess && !check.getOrNull().isNullOrBlank()
+    }
+
     fun setHotspotEnabled(enabled: Boolean): Result<String> {
         val action = if (enabled) "enabled" else "disabled"
-        Log.i(TAG, "Toggling hotspot ($action) via Shizuku...")
-        val cmd = "am start -a android.settings.TETHER_SETTINGS; sleep 0.5; input tap 948 1066; sleep 0.4; input keyevent 3"
+        Log.i(TAG, "Setting hotspot -> $action via Shizuku...")
+
+        val currentlyActive = isHotspotCurrentlyActive()
+        if (currentlyActive == enabled) {
+            Log.i(TAG, "Hotspot is already $action.")
+            return Result.success("Already $action")
+        }
+
+        // Try direct Android connectivity shell command first, then Tether Settings fallback
+        val cmd = if (enabled) {
+            "cmd connectivity set-wifi-tethering enabled 2>/dev/null || " +
+                "(input keyevent 224; am start -a android.settings.TETHER_SETTINGS; sleep 0.6; input tap 948 1066; sleep 0.4; input keyevent 3)"
+        } else {
+            "cmd connectivity set-wifi-tethering disabled 2>/dev/null || " +
+                "(input keyevent 224; am start -a android.settings.TETHER_SETTINGS; sleep 0.6; input tap 948 1066; sleep 0.4; input keyevent 3)"
+        }
         return executeCommand(cmd)
     }
 
     fun enableAdbTcpip(): Result<String> {
         Log.i(TAG, "Enabling ADB over TCP/IP 5555 via Shizuku...")
-        return executeCommand("setprop service.adb.tcp.port 5555; stop adbd; start adbd")
+        return executeCommand("setprop service.adb.tcp.port 5555 && stop adbd && start adbd")
     }
 }
