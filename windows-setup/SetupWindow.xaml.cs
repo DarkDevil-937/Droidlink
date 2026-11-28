@@ -408,7 +408,15 @@ namespace NothingLinkSetup
                     {
                         Log("Installing Companion APK to " + phoneId + "...");
                         var inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r -d \"{1}\"", phoneId, _apkPath), _rootDir, 30000);
-                        Log("APK Install: " + (string.IsNullOrEmpty(inst.Output) ? inst.Error : inst.Output));
+                        string instMsg = (inst.Output + " " + inst.Error).Trim();
+                        if (instMsg.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || instMsg.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
+                        {
+                            Log("Migrating from old debug-signed companion build to Release-signed APK...");
+                            await RunProcessAsync(_adbPath, "-s " + phoneId + " uninstall com.nothing.link.companion", _rootDir, 10000);
+                            inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r \"{1}\"", phoneId, _apkPath), _rootDir, 30000);
+                            instMsg = (inst.Output + " " + inst.Error).Trim();
+                        }
+                        Log("APK Install: " + instMsg);
                     }
 
                     Log("Granting permissions & battery optimization whitelist...");

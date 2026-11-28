@@ -49,3 +49,8 @@ windows-app/out_self/
 
 windows-setup/bin/
 windows-setup/obj/
+
+# Android Release Signing Secrets (Never commit private keys)
+*.keystore
+*.jks
+android-companion/keystore.properties

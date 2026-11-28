@@ -953,7 +953,15 @@ namespace NothingLink
             {
                 Log("Installing Nothing Link Companion APK...");
                 var instRes = await RunAdbAsync(string.Format("-s {0} install -r -d \"{1}\"", target, _apkPath), 30000);
-                Log("APK Install: " + (string.IsNullOrEmpty(instRes.Output) ? instRes.Error : instRes.Output));
+                string instMsg = (instRes.Output + " " + instRes.Error).Trim();
+                if (instMsg.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || instMsg.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
+                {
+                    Log("Replacing old debug-signed companion build with Release-signed APK...");
+                    await RunAdbAsync("-s " + target + " uninstall com.nothing.link.companion", 10000);
+                    instRes = await RunAdbAsync(string.Format("-s {0} install -r \"{1}\"", target, _apkPath), 30000);
+                    instMsg = (instRes.Output + " " + instRes.Error).Trim();
+                }
+                Log("APK Install: " + instMsg);
             }
             else
             {
