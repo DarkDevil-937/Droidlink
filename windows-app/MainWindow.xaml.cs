@@ -45,6 +45,7 @@ namespace NothingLink
         {
             InitializeComponent();
             ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072;
+            Environment.SetEnvironmentVariable("ADB_MDNS_OPENSCREEN", "1");
 
             ResolvePaths();
             EnsureDefaultSettingsIni();
@@ -566,6 +567,30 @@ namespace NothingLink
                     }
                 }
 
+                // Pass 3.5: mDNS Auto-Discovery for Android 11+ Wireless Debugging (_adb-tls-connect._tcp)
+                if (string.IsNullOrEmpty(target))
+                {
+                    var mdnsRes = await RunAdbAsync("mdns services", 3000);
+                    if (mdnsRes.ExitCode == 0 && !string.IsNullOrEmpty(mdnsRes.Output))
+                    {
+                        foreach (Match m in Regex.Matches(mdnsRes.Output, @"_adb-tls-connect\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+:\d+)"))
+                        {
+                            string ep = m.Groups[1].Value;
+                            string[] hp = ep.Split(':');
+                            int p;
+                            if (hp.Length == 2 && int.TryParse(hp[1], out p) && await TestPortFastAsync(hp[0], p, 250))
+                            {
+                                var cRes = await RunAdbAsync("connect " + ep, 3000);
+                                if (cRes.Output.Contains("connected"))
+                                {
+                                    target = ep;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Pass 4: Active 5G Cloud Tunnel on localhost:5556
                 if (string.IsNullOrEmpty(target) && await TestPortFastAsync("127.0.0.1", 5556, 200))
                 {
@@ -925,6 +950,22 @@ namespace NothingLink
             Log("Connecting wirelessly to " + ipPort + "...");
             var res = await RunAdbAsync("connect " + ipPort, 5000);
             Log("ADB connect: " + res.Output + " " + res.Error);
+            await ScanDeviceAsync(true);
+        }
+
+        private async void BtnPairDevice_Click(object sender, RoutedEventArgs e)
+        {
+            string ipPort = TxtQuickIp.Text.Trim();
+            string code = TxtPairCode.Text.Trim();
+            if (string.IsNullOrEmpty(ipPort) || string.IsNullOrEmpty(code) || !ipPort.Contains(":"))
+            {
+                MessageBox.Show("Enter the pairing IP:Port (from Developer Options -> Wireless debugging -> Pair device with pairing code) and the 6-digit Pair Code.", "Wireless ADB Pair", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            Log("Pairing wirelessly with " + ipPort + "...");
+            var res = await RunAdbAsync(string.Format("pair {0} {1}", ipPort, code), 10000);
+            Log("ADB pair: " + (res.Output + " " + res.Error).Trim());
             await ScanDeviceAsync(true);
         }
 

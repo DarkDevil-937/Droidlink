@@ -121,18 +121,24 @@
                     <Button Grid.Column="2" Content="Scan Now" Style="{StaticResource FrostedDarkButton}" Padding="12,6" FontSize="11" Click="BtnScan_Click"/>
                 </Grid>
 
-                <!-- Quick Manual Wireless Connect -->
+                <!-- Quick Manual Wireless Connect & TLS Pair -->
                 <Grid Grid.Row="1" Margin="26,10,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="170"/>
+                        <ColumnDefinition Width="155"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="78"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Wireless IP:Port" FontSize="11" Foreground="#777785" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Grid.Column="0" Text="IP:Port" FontSize="11" Foreground="#777785" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBox x:Name="TxtQuickIp" Grid.Column="1" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
                     <Button Grid.Column="2" Content="Connect" Style="{StaticResource FrostedDarkButton}" Padding="10,4" Margin="8,0,0,0" FontSize="11" Click="BtnQuickConnect_Click"/>
-                    <TextBlock x:Name="TxtHotspotHint" Grid.Column="3" Text="" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="3" Text="Pair Code" FontSize="11" Foreground="#777785" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <TextBox x:Name="TxtPairCode" Grid.Column="4" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                    <Button Grid.Column="5" Content="Pair" Style="{StaticResource FrostedDarkButton}" Padding="10,4" Margin="6,0,0,0" FontSize="11" Click="BtnPairDevice_Click"/>
+                    <TextBlock x:Name="TxtHotspotHint" Grid.Column="6" Text="" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
                 </Grid>
             </Grid>
         </Border>

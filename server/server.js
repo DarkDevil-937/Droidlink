@@ -62,10 +62,11 @@ function testTcpPort(host, port, timeoutMs = 400) {
   });
 }
 
-// Execute ADB command safely
+// Execute ADB command safely with mDNS Openscreen enabled
 function runAdb(args) {
   return new Promise((resolve, reject) => {
-    execFile(ADB_PATH, args, { windowsHide: true, timeout: 10000 }, (err, stdout, stderr) => {
+    const env = { ...process.env, ADB_MDNS_OPENSCREEN: '1' };
+    execFile(ADB_PATH, args, { windowsHide: true, timeout: 10000, env }, (err, stdout, stderr) => {
       if (err) resolve({ success: false, stdout: stdout || '', stderr: stderr || err.message });
       else resolve({ success: true, stdout: stdout || '', stderr: stderr || '' });
     });
@@ -151,6 +152,20 @@ async function findPhoneTarget() {
       }
     }
   }
+
+  // 3.5 Check mDNS Wireless Debugging services (_adb-tls-connect._tcp)
+  try {
+    const mdnsRes = await runAdb(['mdns', 'services']);
+    const matches = mdnsRes.stdout.matchAll(/_adb-tls-connect\._tcp\.?\s+(\d+\.\d+\.\d+\.\d+):(\d+)/g);
+    for (const m of matches) {
+      const ip = m[1];
+      const port = parseInt(m[2], 10);
+      if (await testTcpPort(ip, port, 250)) {
+        await runAdb(['connect', `${ip}:${port}`]);
+        return { target: `${ip}:${port}`, type: `Wireless Debugging (${ip}:${port})`, isLocal: true };
+      }
+    }
+  } catch (e) {}
 
   // 4. Check Cloud WebRTC ADB Tunnel (localhost:5556) only if active
   if (activeTunnelWs && activeTunnelWs.readyState === 1) {

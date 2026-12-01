@@ -55,6 +55,7 @@ fun NothingLinkApp(context: Context) {
     var isShizukuRunning by remember { mutableStateOf(ShizukuManager.isShizukuRunning()) }
     var hasA11y by remember { mutableStateOf(NothingAccessibilityService.instance != null) }
     var isHotspotOn by remember { mutableStateOf(CloudService.isHotspotActive) }
+    var wirelessAdbState by remember { mutableStateOf(ShizukuManager.getWirelessAdbState(context)) }
     var awayModeBlackScreen by remember { mutableStateOf(false) }
 
     var cloudEmail by remember { mutableStateOf(CloudService.cloudUserEmail) }
@@ -74,6 +75,7 @@ fun NothingLinkApp(context: Context) {
             isShizukuRunning = ShizukuManager.isShizukuRunning()
             hasA11y = NothingAccessibilityService.instance != null
             isHotspotOn = CloudService.isHotspotActive
+            wirelessAdbState = withContext(Dispatchers.IO) { ShizukuManager.getWirelessAdbState(context) }
             val u = FirebaseAuth.getInstance().currentUser
             isSignedInWithEmail = (u != null && !u.isAnonymous && !u.email.isNullOrBlank())
             cloudEmail = if (isSignedInWithEmail) u!!.email!! else CloudService.cloudUserEmail
@@ -286,22 +288,31 @@ fun NothingLinkApp(context: Context) {
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-                    // Enable Wireless ADB Port 5555 Row
+                    // Wireless Debugging / ADB Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
                                 if (!hasShizuku) {
-                                    Toast.makeText(context, "Grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
-                                    ShizukuManager.requestShizukuPermission()
+                                    if (isShizukuRunning) {
+                                        Toast.makeText(context, "Grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
+                                        ShizukuManager.requestShizukuPermission()
+                                    } else {
+                                        Toast.makeText(context, "Opening Developer Options -> Wireless debugging", Toast.LENGTH_SHORT).show()
+                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                                    }
                                 } else {
+                                    val turnOn = !wirelessAdbState.isWifiDebuggingOn
                                     scope.launch(Dispatchers.IO) {
-                                        val res = ShizukuManager.enableAdbTcpip()
+                                        val res = ShizukuManager.setWirelessAdbEnabled(context, turnOn)
                                         withContext(Dispatchers.Main) {
-                                            if (res.isSuccess) {
-                                                Toast.makeText(context, "Wireless ADB Port 5555 Active!", Toast.LENGTH_SHORT).show()
-                                            } else {
-                                                Toast.makeText(context, "ADB error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+                                            wirelessAdbState = res.state
+                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                            if (!res.success && turnOn) {
+                                                // Also offer direct Wireless Debugging / Developer Options screen so user can toggle or pair easily
+                                                try {
+                                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                                                } catch (_: Exception) {}
                                             }
                                         }
                                     }
@@ -312,20 +323,30 @@ fun NothingLinkApp(context: Context) {
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Wireless ADB (Port 5555)",
+                                text = "Wireless Debugging / ADB",
                                 color = Color.White,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Tap to start wireless ADB without USB cable",
+                                text = when {
+                                    wirelessAdbState.isPort5555Open -> "Port 5555 active • Ready for Hotspot & Wi-Fi"
+                                    wirelessAdbState.isWifiDebuggingOn && wirelessAdbState.activePort.isNotEmpty() ->
+                                        "Wireless Debugging ON • Port ${wirelessAdbState.activePort}"
+                                    wirelessAdbState.isWifiDebuggingOn -> "Wireless Debugging ON • Ready via Wi-Fi"
+                                    else -> "Tap to turn ON Wireless Debugging"
+                                },
                                 color = Color.White.copy(alpha = 0.5f),
                                 fontSize = 12.sp
                             )
                         }
                         Text(
-                            text = "ENABLE",
-                            color = Color(0xFF38BDF8),
+                            text = when {
+                                wirelessAdbState.isPort5555Open -> "5555"
+                                wirelessAdbState.isWifiDebuggingOn -> "ACTIVE"
+                                else -> "ENABLE"
+                            },
+                            color = if (wirelessAdbState.isAnyWirelessReady) Color(0xFF34D399) else Color(0xFF38BDF8),
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
