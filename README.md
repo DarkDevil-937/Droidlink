@@ -1,89 +1,80 @@
-# Nothing Link
+<p align="center">
+  <img src="assets/banner.png" alt="Nothing Link — 120 FPS Wireless Screen Mirroring &amp; Remote Hub" width="100%" />
+</p>
 
-[![Release](https://img.shields.io/github/v/release/Hrishikeshnihal/Nothing-Link?color=D71921)](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)
-[![Nothing OS](https://img.shields.io/badge/Nothing_OS-5.0-black)](https://github.com/Hrishikeshnihal/Nothing-Link)
-[![Companion APK](https://img.shields.io/badge/Download-APK-34D399)](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO"><img src="https://img.shields.io/github/v/release/Hrishikeshnihal/Nothing-Link?label=Release&color=D71921&style=for-the-badge" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Android-12%E2%80%9316%20%7C%20Nothing%20OS-111116?style=for-the-badge" alt="Android 12-16" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(.exe)-181820?style=for-the-badge" alt="Windows 10/11" />
+  <a href="https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk"><img src="https://img.shields.io/badge/Download-Companion%20APK-10B981?style=for-the-badge" alt="Download Companion APK" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge" alt="MIT License" /></a>
+</p>
 
-A high-performance wireless screen mirroring and remote control system tailored for Nothing OS devices.
-
-### 📥 [Download Latest Release v3.0.0-PRO](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)
-
----
-
-## ✨ Features
-
-- **Screen Off Mirroring**: Mirrors display to PC while keeping the physical phone display completely turned off to stay cool and save battery (`--turn-screen-off --stay-awake --power-off-on-close`).
-- **120 FPS High Refresh Rate**: Streams low-latency video using hardware H.265 encoding over local Wi-Fi Hotspot or USB.
-- **Automated Lockscreen Unlock**: Wakes screen, brings up bouncer, and inputs pattern, PIN, or password hands-free upon launching.
-- **Remote Hotspot Control**: Enables the phone's Wi-Fi hotspot remotely via cloud commands and Shizuku shell.
-- **Portable Host Engine**: Preconfigured portable ADB and Scrcpy runtime included in `bin/`—no SDK installation required on PC.
+<p align="center">
+  <strong>Zero-bloat, ultra-low latency 120 FPS screen-off mirroring, hands-free lockscreen auto-unlock, and Shizuku hotspot/ADB control built for Nothing OS &amp; Android + Windows.</strong><br/>
+  <em>No Tailscale VPN. No paid subscriptions. Native Windows <code>.exe</code> UI + open-source Android companion.</em>
+</p>
 
 ---
 
-## 🚀 Quick Start
+## ✨ Why Nothing Link?
 
-### 1. First-Time Setup (1-Click Windows Installer)
-1. Double-click **`NothingLink-Setup.exe`** (works cleanly on Windows 10 & Windows 11 with zero extra runtimes!).
-2. Plug your Nothing Phone into your PC via USB cable (with **USB Debugging** enabled in Developer Options) and tap **Allow USB debugging** on your phone.
-3. Choose your Lock Screen Auto-Unlock mode (**Pattern**, **PIN**, **Password**, or **Swipe/None**) and click **`START ONE-CLICK SETUP & INSTALL`**.
-4. The setup wizard automatically downloads Scrcpy/ADB and the companion APK (if missing), installs the app to your phone, grants Shizuku & Accessibility permissions, starts Shizuku, opens Wireless ADB port `5555`, and optionally creates a Desktop shortcut.
+Built for daily phone-to-laptop workflow (especially over direct mobile Wi-Fi Hotspot or USB), Nothing Link removes manual ADB commands, batch scripts, and heavy VPN overlays:
 
-### 2. Daily Wireless Usage
-1. Connect your PC Wi-Fi to your phone's Wi-Fi Hotspot (or plug in USB).
-2. Open **`NothingLink.exe`** and click **`MIRROR (SCREEN OFF)`**.
-3. The app automatically detects your phone's active Hotspot gateway IP, wakes and unlocks your phone hands-free, and starts 120 FPS hardware H.265 mirroring with the physical phone screen completely black.
+- **⚡ 120 FPS Screen-Off Mirroring**: Hardware H.265 / H.264 streaming via Scrcpy v3.3.4 while keeping your phone's OLED physically powered off (`--turn-screen-off --stay-awake --power-off-on-close`) so it stays cool and saves battery.
+- **🔓 Universal Auto-Unlock**: Automatically wakes your phone, brings up the bouncer, and unlocks via **Pattern** (proportionally scaled to any phone screen size), **PIN**, **Password**, or **Swipe/None** before launching the stream.
+- **📡 Smart Multi-Route Detection**: Connects automatically over **USB**, **Dynamic Mobile Hotspot Gateways** (auto-detects changing Android hotspot IPs like `10.x.x.x` / `192.168.43.1`), **Android 11+ Wireless Debugging (`mDNS`)**, or **5G Cloud WebRTC P2P**.
+- **🛠️ Shizuku Wireless Control (No Root Required)**: Toggle Wi-Fi Hotspot or Android Wireless Debugging from the Nothing OS 5.0 companion app using Shizuku (`UID 2000`) shell permissions.
+- **🖱️ PC-Friendly Navigation Handoff**: Temporarily switches on 3-button navigation while mirroring for fast mouse clicks, then restores full gesture navigation and locks/sleeps the display when you close the mirror window.
+- **🖥️ Clean Native Windows `.exe` Apps**: Zero `.bat` files and zero extra `.NET` runtime installs required — runs natively on Windows 10 & 11 via built-in `.NET Framework 4.7.2`.
 
 ---
 
-## 🕹️ Shortcuts & Controls (Scrcpy Shortcuts)
+## 📥 Downloads & Quick Start
 
-| Shortcut (Default `Alt` / `MOD`) | Action |
-|---|---|
-| `MOD + f` | Toggle Fullscreen Mode |
-| `MOD + h` | Go to Home Screen |
-| `MOD + b` or Right-Click | Back |
-| `MOD + s` | Open App Switcher / Recent Apps |
-| `MOD + p` | Power On / Off Screen |
-| `MOD + Shift + v` | Paste PC Clipboard into Phone |
-| `MOD + n` | Expand Notification Panel |
+### Option A: One-Click Release Install (Recommended)
 
----
+Download the latest release assets from **[Releases (`v3.0.0-PRO`)](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)** or clone the repository:
 
-## 🖥️ Nothing Link Windows Desktop App (`NothingLink.exe`)
+1. **Run [`NothingLink-Setup.exe`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink-Setup.exe)**:
+   - Automatically downloads portable **Scrcpy v3.3.4 + ADB** and the **Companion APK** if not present.
+   - Plug your phone in once via USB with **USB Debugging** enabled (*Settings → System → Developer options*).
+   - Installs the companion app, grants permissions, starts **Shizuku** (if installed), opens **Wireless ADB Port 5555**, saves your lockscreen preference (`Pattern` / `PIN` / `Password` / `None`), and optionally creates a Desktop shortcut.
+2. **Launch [`NothingLink.exe`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink.exe)**:
+   - Connect your PC to your phone's Wi-Fi Hotspot (or same Wi-Fi, or USB).
+   - Click **`MIRROR (SCREEN OFF)`** — your phone unlocks automatically and streams at up to 120 FPS with the physical screen black.
 
-The unified Windows program includes:
-- **⚡ Mirror (Screen Off)**: 120 FPS LTPO streaming, hardware H.265 encoding, auto-unlocks, and keeps the physical phone screen black to stay cool and save battery.
-- **📱 Mirror (Screen On)**: Streams while keeping the physical phone screen visible.
-- **📶 Toggle Hotspot**: Sends remote command via Shizuku shell to toggle mobile hotspot on/off without touching your phone.
-- **🛠️ 1-Click Setup**: Automatically installs the companion APK to connected phone, grants all necessary permissions, and configures wireless ADB port 5555.
-- **⚡ Start Shizuku**: 1-click restarts the Shizuku server via ADB after a phone reboot.
-- **🔒 Lock Screen Configuration**: Visual and instant setup for Pattern (3x3 grid), PIN, Password, or None.
-- **🌐 Open Cloud Web Dashboard**: Launches the Web Cloud Dashboard on `http://localhost:3000`.
+### Option B: Wireless Setup Without a USB Cable (Android 11–16)
+
+1. Enable **Wireless debugging** in your phone's *Developer options* (or tap **Wireless Debugging / ADB** inside the Nothing Link companion app via Shizuku).
+2. Tap **Pair device with pairing code** on your phone.
+3. In `NothingLink.exe`, enter the pairing `IP:Port` and 6-digit `Pair Code`, then click **`Pair`**.
+4. `NothingLink.exe` automatically discovers and connects via `ADB mDNS`.
 
 ---
 
-## ⚙️ Configuration
+## ⚙️ Configuration (`settings.ini`)
 
-Settings can be customized inside `NothingLink.exe`, during `NothingLink-Setup.exe`, or directly in `settings.ini`:
+You can configure everything visually inside `NothingLink.exe` / `NothingLink-Setup.exe`, or edit `settings.ini` directly:
 
 ```ini
 [Network]
+; Auto-updated whenever a working Hotspot gateway is detected
 WirelessIp=10.38.115.80
-HotspotSsid=Nothing phone (2a) Plus
+HotspotSsid=Your Phone Hotspot Name
 
 [Display]
 MaxFps=120
 VideoCodec=h265
 
 [Security]
-; Lock screen type: pattern, pin, password, or none
+; Options: pattern, pin, password, or none
 LockType=pattern
 
-; If LockType=pin or LockType=password, enter your unlock PIN or password:
-LockCode=1234
+; Used when LockType=pin or LockType=password
+LockCode=
 
-; If LockType=pattern, enter your 3x3 pattern sequence (digits 1 to 9):
+; 3x3 Pattern Grid Sequence (digits 1 to 9):
 ; 1  2  3
 ; 4  5  6
 ; 7  8  9
@@ -92,36 +83,86 @@ Pattern=159873
 
 ---
 
-## 🔧 Troubleshooting
+## 🕹️ Mirroring Shortcuts & Controls
 
-| Issue | Resolution |
+`MOD` defaults to `Left Alt` or `Right Alt`:
+
+| Shortcut | Action |
 |---|---|
-| **Device not detected over Wi-Fi** | Ensure both PC and Phone are on the same subnet/hotspot. Plug in USB and click `1-Click Setup` in NothingLink to re-enable wireless port 5555. |
-| **Phone screen turns black & unresponsive** | Normal behavior during *Screen-Off Mirroring*. Press `MOD + p` or double-tap the phone power button to wake the physical display. |
-| **Black screen or video lag** | In `settings.ini`, change `VideoCodec=h265` to `VideoCodec=h264`, or lower `MaxFps=120` to `MaxFps=60`. |
-| **Shizuku service stopped** | If your phone was rebooted, click `Start Shizuku` inside `NothingLink.exe` to restart the Shizuku service over ADB. |
+| `MOD + f` | Toggle Fullscreen |
+| `MOD + h` / Middle-Click | Home Screen |
+| `MOD + b` / Right-Click | Back |
+| `MOD + s` | Recent Apps Switcher |
+| `MOD + p` | Toggle Phone Screen Power |
+| `MOD + n` | Expand Notification Shade |
+| `MOD + Shift + v` | Paste PC Clipboard to Phone |
+
+---
+
+## 🌐 Optional 5G / Different-Network Cloud Mode
+
+Want to control hotspot activation or mirror when your PC and phone are on completely separate networks (e.g., home Wi-Fi + 5G cellular)?
+
+1. Install [Node.js](https://nodejs.org/) on your PC (the setup wizard runs `npm install` in `server/` automatically).
+2. Click **`Open Cloud Web Dashboard (5G + Local)`** inside `NothingLink.exe` — it starts the local Node bridge (`http://localhost:3000`) and opens the web UI.
+3. Sign in with the same Firebase email/password inside both the **Web Dashboard** and the **Nothing Link Android App** (tap the top Cloud Link card) to establish a peer-to-peer WebRTC ADB data tunnel (`server.js` + `ScreenCaptureService.kt` + `AdbTunnelRelay.kt`).
+
+---
+
+## 🛠️ Build From Source
+
+Prefer auditing and compiling everything yourself? Every component builds directly with standard tools:
+
+- **Windows Apps (`NothingLink.exe` & `NothingLink-Setup.exe`)** — built with Windows' built-in .NET Framework 4.7.2 MSBuild (`0` external NuGet dependencies):
+  ```powershell
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-app\NothingLink.csproj /p:Configuration=Release
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-setup\NothingLinkSetup.csproj /p:Configuration=Release
+  ```
+- **Android Companion App (`app-release.apk`)**:
+  ```powershell
+  cd android-companion
+  copy keystore.properties.example keystore.properties   # add your own release keystore credentials
+  .\gradlew assembleRelease
+  ```
+
+---
+
+## 🔒 Security & Transparency Notes
+
+- **Open Source**: Full C# WPF desktop source (`windows-app/`, `windows-setup/`), Kotlin/Compose Android companion source (`android-companion/`), and Node.js WebRTC bridge (`server/`) are in this repository.
+- **Play Protect & Windows SmartScreen**: Prebuilt release binaries are compiled from this repository's exact source. Because prebuilt `.exe` binaries are not signed with a paid CA Authenticode certificate and the Android APK is sideloaded outside the Google Play Store, Windows SmartScreen or Play Protect may show an unknown-publisher warning — you can always verify and compile locally from source using the commands above.
+- **Minimal Permissions**: Unused `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `CHANGE_WIFI_STATE`, and `CHANGE_WIFI_MULTICAST_STATE` permissions were removed so the companion app only requests networking, foreground data-sync notifications, Shizuku API access, and optional Accessibility auto-unlock/hotspot fallback.
 
 ---
 
 ## 📁 Project Structure
 
 ```text
-├── NothingLink-Setup.exe       # Native Windows 1-Click Installer & Setup Wizard
-├── NothingLink.exe             # Unified Windows Desktop Program (Control Hub)
-├── settings.ini                # Runtime configuration (Network, Display, Security)
-├── windows-app/                # Windows WPF Control Hub source code (.NET 4.7.2)
-├── windows-setup/              # Windows Setup Wizard source code (.NET 4.7.2)
-├── android-companion/          # Android companion app source code (Nothing OS 5.0)
-├── bin/scrcpy/                 # Portable ADB and Scrcpy runtime
-├── companion/                  # Companion APK folder
-├── core/                       # Core automation helpers
-└── server/                     # Cloud Web Dashboard server (Firebase + WebRTC)
+├── assets/                   # App logos, icons & README banner
+├── windows-app/              # NothingLink.exe WPF Control Hub source (.NET 4.7.2)
+├── windows-setup/            # NothingLink-Setup.exe Installer Wizard source (.NET 4.7.2)
+├── android-companion/        # Nothing OS 5.0 Companion App (Kotlin + Jetpack Compose + Shizuku + Firebase)
+├── server/                   # Node.js WebSocket & Firebase Cloud WebRTC ADB Dashboard
+├── core/                     # Standalone PowerShell helpers
+├── settings.ini              # Shared runtime settings (Network, Display, Security)
+├── NothingLink.exe           # Standalone Windows Control Hub executable
+└── NothingLink-Setup.exe     # Standalone Windows Setup Wizard executable
 ```
+
+---
+
+## 🔧 Troubleshooting
+
+| Issue | Fix |
+|---|---|
+| **Phone not detected over Hotspot** | Connect PC Wi-Fi to phone Hotspot first, then click **`Scan Now`** in `NothingLink.exe`. If port `5555` closed after a phone reboot, plug USB once and click **`1-Click Phone Setup`**, or use Wireless Debugging + **`Pair`**. |
+| **Phone screen stays black after closing Scrcpy** | Expected in Screen-Off mode (`--power-off-on-close`). Double-tap the display or press the phone's power button once to wake it. |
+| **Video stutter or black frames** | Switch `Codec` from `h265` to `h264` or lower `FPS` to `60` in `NothingLink.exe` → Click **`Save All`**. |
+| **Shizuku stopped after phone reboot** | Plug USB (or connect Wireless ADB) and click **`Start Shizuku`** inside `NothingLink.exe`. |
 
 ---
 
 ## 👤 Author
 
-**Hrishikesh Nihal**
-- GitHub: [@Hrishikeshnihal](https://github.com/Hrishikeshnihal)
-- Email: nihalhrishikesh@gmail.com
+**Hrishikesh Nihal** — GitHub: [@Hrishikeshnihal](https://github.com/Hrishikeshnihal)
+If you found Nothing Link useful, consider dropping a ⭐ on GitHub!

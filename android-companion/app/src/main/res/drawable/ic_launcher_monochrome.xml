@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome themed glyph for Nothing OS icon packs -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:pathData="M29,34 L45,34 Q49,34 49,38 L49,70 Q49,74 45,74 L29,74 Q25,74 25,70 L25,38 Q25,34 29,34 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:pathData="M47,40.5 L79,40.5 Q83,40.5 83,44.5 L83,62.5 Q83,66.5 79,66.5 L47,66.5 Q43,66.5 43,62.5 L43,44.5 Q43,40.5 47,40.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M57.5,71.5 L68.5,71.5 A1.2,1.2 0 0,1 68.5,73.9 L57.5,73.9 A1.2,1.2 0 0,1 57.5,71.5 Z M37,52.6 L63,52.6 L63,54.4 L37,54.4 Z M50,50.0a3.5,3.5 0 1,0 0,7.0a3.5,3.5 0 1,0 0,-7.0z M77.5,43.5a1.5,1.5 0 1,0 0,3.0a1.5,1.5 0 1,0 0,-3.0z" />
+</vector>
