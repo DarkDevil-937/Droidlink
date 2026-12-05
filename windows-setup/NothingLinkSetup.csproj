@@ -13,6 +13,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="setup.ico" />
+    <Resource Include="..\assets\logo.png">
+      <Link>logo.png</Link>
+    </Resource>
   </ItemGroup>
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
@@ -20,6 +23,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />

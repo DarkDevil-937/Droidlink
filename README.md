@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO"><img src="https://img.shields.io/github/v/release/Hrishikeshnihal/Nothing-Link?label=Release&color=D71921&style=for-the-badge" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Android-12%E2%80%9316%20%7C%20Nothing%20OS-111116?style=for-the-badge" alt="Android 12-16" />
-  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(.exe)-181820?style=for-the-badge" alt="Windows 10/11" />
+  <a href="https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows%20Setup%20(.exe)-D71921?style=for-the-badge" alt="Download Windows Setup" /></a>
   <a href="https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk"><img src="https://img.shields.io/badge/Download-Companion%20APK-10B981?style=for-the-badge" alt="Download Companion APK" /></a>
+  <img src="https://img.shields.io/badge/Android-12%E2%80%9316%20%7C%20Nothing%20OS-111116?style=for-the-badge" alt="Android 12-16" />
+  <img src="https://img.shields.io/badge/Windows-10%20%2F%2011-181820?style=for-the-badge" alt="Windows 10/11" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38BDF8?style=for-the-badge" alt="MIT License" /></a>
 </p>
 
@@ -32,24 +32,21 @@ Built for daily phone-to-laptop workflow (especially over direct mobile Wi-Fi Ho
 
 ## 📥 Downloads & Quick Start
 
-### Option A: One-Click Release Install (Recommended)
+Everything is distributed cleanly via **[GitHub Releases (`v3.0.0-PRO`)](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)** with just two downloads — **one Windows Setup Wizard** and **one Android Companion APK**:
 
-Download the latest release assets from **[Releases (`v3.0.0-PRO`)](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)** or clone the repository:
+### 1. Windows PC — Single Setup Wizard ([`NothingLink-Setup.exe`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink-Setup.exe))
 
-1. **Run [`NothingLink-Setup.exe`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink-Setup.exe)**:
-   - Automatically downloads portable **Scrcpy v3.3.4 + ADB** and the **Companion APK** if not present.
-   - Plug your phone in once via USB with **USB Debugging** enabled (*Settings → System → Developer options*).
-   - Installs the companion app, grants permissions, starts **Shizuku** (if installed), opens **Wireless ADB Port 5555**, saves your lockscreen preference (`Pattern` / `PIN` / `Password` / `None`), and optionally creates a Desktop shortcut.
-2. **Launch [`NothingLink.exe`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/NothingLink.exe)**:
-   - Connect your PC to your phone's Wi-Fi Hotspot (or same Wi-Fi, or USB).
-   - Click **`MIRROR (SCREEN OFF)`** — your phone unlocks automatically and streams at up to 120 FPS with the physical screen black.
+Download and run **`NothingLink-Setup.exe`** (no cloning, ZIP files, or separate PC `.exe` downloads required):
 
-### Option B: Wireless Setup Without a USB Cable (Android 11–16)
+1. **Choose Install Folder**: Pick your preferred path (defaults to `%LocalAppData%\Programs\Nothing Link`).
+2. **Automatic Web Download**: The wizard automatically downloads `NothingLink.exe`, web dashboard & helper scripts, portable **Scrcpy v3.3.4 + ADB**, and optionally the **Companion APK** with live download progress.
+3. **Desktop Shortcut & Config**: Saves your Auto-Unlock method (`Pattern` / `PIN` / `Password` / `None`) and creates a **Desktop shortcut (`Nothing Link`)** automatically.
+4. **Launch**: Open **Nothing Link** from your Desktop shortcut and click **`MIRROR (SCREEN OFF)`**.
 
-1. Enable **Wireless debugging** in your phone's *Developer options* (or tap **Wireless Debugging / ADB** inside the Nothing Link companion app via Shizuku).
-2. Tap **Pair device with pairing code** on your phone.
-3. In `NothingLink.exe`, enter the pairing `IP:Port` and 6-digit `Pair Code`, then click **`Pair`**.
-4. `NothingLink.exe` automatically discovers and connects via `ADB mDNS`.
+### 2. Android Phone — Companion App ([`nothing-connect-companion.apk`](https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk))
+
+- **Option A (Automatic via USB)**: Plug your phone in via USB with *USB Debugging* enabled (*Settings → System → Developer options*) during setup (or click **`1-Click Phone Setup`** inside Nothing Link) to install the APK, start **Shizuku**, and open Wireless ADB Port `5555`.
+- **Option B (Direct Phone Install / Wireless Pair)**: Download **`nothing-connect-companion.apk`** directly on your phone from **[GitHub Releases](https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO)**, enable **Wireless debugging** in *Developer options* (or tap **Wireless Debugging / ADB** inside the app via Shizuku), tap **Pair device with pairing code**, and enter the `IP:Port` + 6-digit code inside Nothing Link (`Pair`).
 
 ---
 
@@ -139,14 +136,14 @@ Prefer auditing and compiling everything yourself? Every component builds direct
 
 ```text
 ├── assets/                   # App logos, icons & README banner
+├── dist/                     # Compiled NothingLink.exe fetched by the web setup wizard
 ├── windows-app/              # NothingLink.exe WPF Control Hub source (.NET 4.7.2)
-├── windows-setup/            # NothingLink-Setup.exe Installer Wizard source (.NET 4.7.2)
+├── windows-setup/            # NothingLink-Setup.exe Download & Install Wizard source (.NET 4.7.2)
 ├── android-companion/        # Nothing OS 5.0 Companion App (Kotlin + Jetpack Compose + Shizuku + Firebase)
 ├── server/                   # Node.js WebSocket & Firebase Cloud WebRTC ADB Dashboard
 ├── core/                     # Standalone PowerShell helpers
-├── settings.ini              # Shared runtime settings (Network, Display, Security)
-├── NothingLink.exe           # Standalone Windows Control Hub executable
-└── NothingLink-Setup.exe     # Standalone Windows Setup Wizard executable
+├── settings.ini              # Default runtime settings template (Network, Display, Security)
+└── NothingLink-Setup.exe     # Single Windows Download & Install Wizard executable
 ```
 
 ---

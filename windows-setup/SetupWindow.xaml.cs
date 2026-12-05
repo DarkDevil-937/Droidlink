@@ -4,10 +4,12 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
+using WinForms = System.Windows.Forms;
 
 namespace NothingLinkSetup
 {
@@ -20,7 +22,7 @@ namespace NothingLinkSetup
 
     public partial class SetupWindow : Window
     {
-        private string _rootDir = "";
+        private string _installDir = "";
         private string _adbPath = "";
         private string _scrcpyPath = "";
         private string _apkPath = "";
@@ -28,62 +30,157 @@ namespace NothingLinkSetup
         private string _appExePath = "";
         private string _serverDir = "";
 
-        private DispatcherTimer _pollTimer;
-        private bool _isRunningSetup = false;
+        private int _currentPage = 1;
+        private bool _isInstalling = false;
+        private bool _installSucceeded = false;
+        private bool _usbSetupDone = false;
+        private CancellationTokenSource _cts = null;
 
+        private const string REPO_ZIP_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/archive/refs/heads/main.zip";
+        private const string APP_EXE_RAW_URL = "https://raw.githubusercontent.com/Hrishikeshnihal/Nothing-Link/main/dist/NothingLink.exe";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
         private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk";
+        private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO";
 
         public SetupWindow()
         {
             InitializeComponent();
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072;
+            ConfigureSecurityProtocol();
 
-            ResolvePaths();
+            _installDir = GetDefaultInstallPath();
+            TxtInstallPath.Text = _installDir;
+            UpdatePathsFromInstallDir(_installDir);
             LoadExistingSettings();
+            UpdateDiskSpaceInfo();
+            ShowPage(1);
 
-            Log("Nothing Link Setup Wizard ready.");
-            Log("Install directory: " + _rootDir);
-
-            Loaded += SetupWindow_Loaded;
-            _pollTimer = new DispatcherTimer();
-            _pollTimer.Interval = TimeSpan.FromSeconds(2);
-            _pollTimer.Tick += async delegate { if (!_isRunningSetup) await RefreshStatusAsync(); };
-            _pollTimer.Start();
+            Closing += SetupWindow_Closing;
         }
 
-        private async void SetupWindow_Loaded(object sender, RoutedEventArgs e)
+        private void ConfigureSecurityProtocol()
         {
-            await RefreshStatusAsync();
-        }
-
-        private void ResolvePaths()
-        {
-            string current = AppDomain.CurrentDomain.BaseDirectory;
-            DirectoryInfo dir = new DirectoryInfo(current);
-            while (dir != null)
+            try
             {
-                if (File.Exists(Path.Combine(dir.FullName, "settings.ini")) ||
-                    File.Exists(Path.Combine(dir.FullName, "NothingLink.exe")) ||
-                    Directory.Exists(Path.Combine(dir.FullName, "core")))
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072 | (SecurityProtocolType)12288;
+            }
+            catch
+            {
+                try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; } catch { }
+            }
+        }
+
+        private string GetDefaultInstallPath()
+        {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(localAppData, "Programs", "Nothing Link");
+        }
+
+        private void UpdatePathsFromInstallDir(string dir)
+        {
+            string clean = (dir ?? "").Trim().TrimEnd('\\');
+            if (string.IsNullOrEmpty(clean)) clean = GetDefaultInstallPath();
+            _installDir = clean;
+            _adbPath = Path.Combine(_installDir, "bin", "scrcpy", "adb.exe");
+            _scrcpyPath = Path.Combine(_installDir, "bin", "scrcpy", "scrcpy.exe");
+            _apkPath = Path.Combine(_installDir, "companion", "nothing-connect-companion.apk");
+            _iniPath = Path.Combine(_installDir, "settings.ini");
+            _appExePath = Path.Combine(_installDir, "NothingLink.exe");
+            _serverDir = Path.Combine(_installDir, "server");
+        }
+
+        private void SetupWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (_isInstalling)
+            {
+                var r = MessageBox.Show(
+                    "Nothing Link download & installation is still in progress.\n\nDo you want to cancel and exit setup?",
+                    "Cancel Setup",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (r != MessageBoxResult.Yes)
                 {
-                    _rootDir = dir.FullName;
-                    break;
+                    e.Cancel = true;
+                    return;
                 }
-                dir = dir.Parent;
+                if (_cts != null)
+                {
+                    try { _cts.Cancel(); } catch { }
+                }
             }
+        }
 
-            if (string.IsNullOrEmpty(_rootDir))
+        private void ShowPage(int page)
+        {
+            _currentPage = page;
+            PageWelcome.Visibility = (page == 1) ? Visibility.Visible : Visibility.Collapsed;
+            PageLocation.Visibility = (page == 2) ? Visibility.Visible : Visibility.Collapsed;
+            PageProgress.Visibility = (page == 3) ? Visibility.Visible : Visibility.Collapsed;
+            PageFinish.Visibility = (page == 4) ? Visibility.Visible : Visibility.Collapsed;
+
+            UpdateStepBadge(BadgeStep1, TxtStep1, page, 1);
+            UpdateStepBadge(BadgeStep2, TxtStep2, page, 2);
+            UpdateStepBadge(BadgeStep3, TxtStep3, page, 3);
+            UpdateStepBadge(BadgeStep4, TxtStep4, page, 4);
+
+            if (page == 1)
             {
-                _rootDir = current.TrimEnd('\\');
+                BtnBack.Visibility = Visibility.Collapsed;
+                BtnNext.Visibility = Visibility.Visible;
+                BtnNext.IsEnabled = true;
+                BtnNext.Content = "Next >";
+                BtnCancel.Visibility = Visibility.Visible;
+                BtnCancel.IsEnabled = true;
+                BtnCancel.Content = "Cancel";
             }
+            else if (page == 2)
+            {
+                BtnBack.Visibility = Visibility.Visible;
+                BtnBack.IsEnabled = true;
+                BtnNext.Visibility = Visibility.Visible;
+                BtnNext.IsEnabled = true;
+                BtnNext.Content = "Install & Download >";
+                BtnCancel.Visibility = Visibility.Visible;
+                BtnCancel.IsEnabled = true;
+                BtnCancel.Content = "Cancel";
+            }
+            else if (page == 3)
+            {
+                BtnBack.Visibility = Visibility.Collapsed;
+                BtnNext.Visibility = Visibility.Collapsed;
+                BtnCancel.Visibility = Visibility.Visible;
+                BtnCancel.IsEnabled = true;
+                BtnCancel.Content = "Cancel";
+            }
+            else if (page == 4)
+            {
+                BtnBack.Visibility = Visibility.Collapsed;
+                BtnNext.Visibility = Visibility.Visible;
+                BtnNext.IsEnabled = true;
+                BtnNext.Content = "Finish";
+                BtnCancel.Visibility = Visibility.Collapsed;
+            }
+        }
 
-            _adbPath = Path.Combine(_rootDir, "bin", "scrcpy", "adb.exe");
-            _scrcpyPath = Path.Combine(_rootDir, "bin", "scrcpy", "scrcpy.exe");
-            _apkPath = Path.Combine(_rootDir, "companion", "nothing-connect-companion.apk");
-            _iniPath = Path.Combine(_rootDir, "settings.ini");
-            _appExePath = Path.Combine(_rootDir, "NothingLink.exe");
-            _serverDir = Path.Combine(_rootDir, "server");
+        private void UpdateStepBadge(Border badge, TextBlock text, int currentPage, int stepNum)
+        {
+            if (currentPage > stepNum)
+            {
+                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                text.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                text.FontWeight = FontWeights.SemiBold;
+            }
+            else if (currentPage == stepNum)
+            {
+                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D71921"));
+                text.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
+                text.FontWeight = FontWeights.Bold;
+            }
+            else
+            {
+                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#22222C"));
+                text.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888898"));
+                text.FontWeight = FontWeights.Normal;
+            }
         }
 
         private void Log(string msg)
@@ -95,7 +192,29 @@ namespace NothingLinkSetup
             }));
         }
 
-        private void SetStep(System.Windows.Shapes.Ellipse dot, System.Windows.Controls.TextBlock label, string colorHex, string text)
+        private void SetOverallProgress(int pct, string statusText)
+        {
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                int clamped = Math.Max(0, Math.Min(100, pct));
+                PbOverall.Value = clamped;
+                LblOverallPct.Text = clamped + "%";
+                if (!string.IsNullOrEmpty(statusText)) LblOverallStatus.Text = statusText;
+            }));
+        }
+
+        private void SetCurrentProgress(bool indeterminate, int pct, string statusText, string sizeText)
+        {
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                PbCurrent.IsIndeterminate = indeterminate;
+                if (!indeterminate) PbCurrent.Value = Math.Max(0, Math.Min(100, pct));
+                LblCurrentStatus.Text = statusText ?? "";
+                LblCurrentSize.Text = sizeText ?? "";
+            }));
+        }
+
+        private void SetRowState(System.Windows.Shapes.Ellipse dot, TextBlock label, string colorHex, string text)
         {
             Dispatcher.BeginInvoke(new Action(delegate
             {
@@ -105,88 +224,87 @@ namespace NothingLinkSetup
             }));
         }
 
-        private async Task<CmdResult> RunProcessAsync(string file, string args, string workDir = null, int timeoutMs = 15000)
+        private void UpdateDiskSpaceInfo()
         {
-            return await Task.Run(delegate
+            try
             {
-                try
+                string raw = (TxtInstallPath.Text ?? "").Trim();
+                if (raw.Length < 2)
                 {
-                    using (var p = new Process())
-                    {
-                        p.StartInfo = new ProcessStartInfo
-                        {
-                            FileName = file,
-                            Arguments = args,
-                            WorkingDirectory = workDir ?? _rootDir,
-                            RedirectStandardOutput = true,
-                            RedirectStandardError = true,
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        };
-                        p.Start();
-                        string stdout = p.StandardOutput.ReadToEnd();
-                        string stderr = p.StandardError.ReadToEnd();
-                        if (!p.WaitForExit(timeoutMs))
-                        {
-                            try { p.Kill(); } catch { }
-                            return new CmdResult { ExitCode = -2, Output = stdout, Error = "Command timed out." };
-                        }
-                        return new CmdResult
-                        {
-                            ExitCode = p.ExitCode,
-                            Output = stdout != null ? stdout.Trim() : "",
-                            Error = stderr != null ? stderr.Trim() : ""
-                        };
-                    }
+                    LblSpaceInfo.Text = "Required space: ~85 MB";
+                    return;
                 }
-                catch (Exception ex)
+                string root = Path.GetPathRoot(raw);
+                if (string.IsNullOrEmpty(root))
                 {
-                    return new CmdResult { ExitCode = -1, Output = "", Error = ex.Message };
+                    LblSpaceInfo.Text = "Required space: ~85 MB";
+                    return;
                 }
-            });
+                DriveInfo di = new DriveInfo(root);
+                if (di.IsReady)
+                {
+                    double freeGb = di.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+                    LblSpaceInfo.Text = string.Format("Required space: ~85 MB   |   Available on {0}: {1:F1} GB", root.TrimEnd('\\'), freeGb);
+                    return;
+                }
+            }
+            catch { }
+            LblSpaceInfo.Text = "Required space: ~85 MB";
         }
 
-        private async Task RefreshStatusAsync()
+        private void TxtInstallPath_TextChanged(object sender, TextChangedEventArgs e)
         {
-            bool hasBinaries = File.Exists(_adbPath) && File.Exists(_scrcpyPath);
-            bool hasApk = File.Exists(_apkPath);
+            if (!IsLoaded) return;
+            UpdatePathsFromInstallDir(TxtInstallPath.Text);
+            UpdateDiskSpaceInfo();
+            if (File.Exists(_iniPath)) LoadExistingSettings();
+        }
 
-            if (hasBinaries && hasApk)
-                SetStep(DotEngine, LblEngine, "#10B981", "Ready");
-            else if (hasBinaries || hasApk)
-                SetStep(DotEngine, LblEngine, "#EAB308", hasBinaries ? "APK will download" : "ADB will download");
-            else
-                SetStep(DotEngine, LblEngine, "#EAB308", "Will auto-download");
-
-            bool hasNodeModules = Directory.Exists(Path.Combine(_serverDir, "node_modules"));
-            if (hasNodeModules)
-                SetStep(DotServer, LblServer, "#10B981", "Installed");
-            else
-                SetStep(DotServer, LblServer, "#888898", "Ready to check");
-
-            if (File.Exists(_adbPath))
+        private void BtnBrowsePath_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dlg = new WinForms.FolderBrowserDialog())
             {
-                var devRes = await RunProcessAsync(_adbPath, "devices", _rootDir, 4000);
-                string phoneId = "";
-                bool unauthorized = false;
-                foreach (string raw in devRes.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                dlg.Description = "Choose folder to install Nothing Link";
+                dlg.ShowNewFolderButton = true;
+                try
                 {
-                    string line = raw.Trim();
-                    if (line.EndsWith("\tdevice")) { phoneId = line.Split('\t')[0].Trim(); break; }
-                    if (line.EndsWith("\tunauthorized")) { unauthorized = true; }
+                    string cur = (TxtInstallPath.Text ?? "").Trim();
+                    if (Directory.Exists(cur)) dlg.SelectedPath = cur;
+                    else
+                    {
+                        string parent = Path.GetDirectoryName(cur);
+                        if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent)) dlg.SelectedPath = parent;
+                    }
                 }
+                catch { }
 
-                if (!string.IsNullOrEmpty(phoneId))
-                    SetStep(DotPhone, LblPhone, "#10B981", "Ready: " + phoneId);
-                else if (unauthorized)
-                    SetStep(DotPhone, LblPhone, "#F97316", "Tap 'Allow USB debugging' on phone!");
-                else
-                    SetStep(DotPhone, LblPhone, "#EAB308", "Plug USB cable (optional)");
+                if (dlg.ShowDialog() == WinForms.DialogResult.OK && !string.IsNullOrEmpty(dlg.SelectedPath))
+                {
+                    string chosen = dlg.SelectedPath.TrimEnd('\\');
+                    string leaf = Path.GetFileName(chosen) ?? "";
+                    bool alreadyContainsApp = File.Exists(Path.Combine(chosen, "NothingLink.exe")) ||
+                                              File.Exists(Path.Combine(chosen, "settings.ini"));
+                    if (!alreadyContainsApp &&
+                        leaf.IndexOf("Nothing", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        chosen = Path.Combine(chosen, "Nothing Link");
+                    }
+                    TxtInstallPath.Text = chosen;
+                }
             }
+        }
+
+        private void LockType_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded) return;
+            if (RbPattern.IsChecked == true)
+                TxtLockHint.Text = "Grid: 123 top, 456 mid, 789 btm (e.g. 159873)";
+            else if (RbPin.IsChecked == true)
+                TxtLockHint.Text = "Enter numeric PIN (e.g. 1234)";
+            else if (RbPassword.IsChecked == true)
+                TxtLockHint.Text = "Enter alphanumeric password";
             else
-            {
-                SetStep(DotPhone, LblPhone, "#888898", "Pending ADB download");
-            }
+                TxtLockHint.Text = "No code needed (Swipe unlock)";
         }
 
         private void LoadExistingSettings()
@@ -275,56 +393,354 @@ namespace NothingLinkSetup
             File.WriteAllLines(_iniPath, lines);
         }
 
-        private void CreateDesktopShortcut()
+        private static string FormatBytes(long bytes)
         {
-            if (ChkShortcut.IsChecked != true || !File.Exists(_appExePath)) return;
-            try
+            if (bytes >= 1048576) return string.Format("{0:F2} MB", bytes / 1048576.0);
+            if (bytes >= 1024) return string.Format("{0:F0} KB", bytes / 1024.0);
+            return bytes + " B";
+        }
+
+        private async Task DownloadFileWithProgressAsync(string url, string destPath, string label, int basePct, int spanPct, CancellationToken ct)
+        {
+            string parentDir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(parentDir)) Directory.CreateDirectory(parentDir);
+
+            string partPath = destPath + ".part";
+            if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
+
+            using (var wc = new WebClient())
             {
-                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                string lnk = Path.Combine(desktop, "Nothing Link.lnk");
-                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-                dynamic shell = Activator.CreateInstance(shellType);
-                dynamic shortcut = shell.CreateShortcut(lnk);
-                shortcut.TargetPath = _appExePath;
-                shortcut.WorkingDirectory = _rootDir;
-                shortcut.Description = "Nothing Link 120 FPS Screen Mirroring & Remote Control";
-                shortcut.Save();
-                Log("Desktop shortcut created: " + lnk);
+                wc.Headers.Add("User-Agent", "NothingLink-Setup/3.0");
+                CancellationTokenRegistration reg = ct.Register(delegate
+                {
+                    try { wc.CancelAsync(); } catch { }
+                });
+
+                try
+                {
+                    wc.DownloadProgressChanged += delegate(object s, DownloadProgressChangedEventArgs ev)
+                    {
+                        if (ct.IsCancellationRequested) return;
+                        if (ev.TotalBytesToReceive > 0)
+                        {
+                            int pct = ev.ProgressPercentage;
+                            string sizeTxt = string.Format("{0} / {1} ({2}%)", FormatBytes(ev.BytesReceived), FormatBytes(ev.TotalBytesToReceive), pct);
+                            SetCurrentProgress(false, pct, label, sizeTxt);
+                            SetOverallProgress(basePct + (int)(spanPct * (pct / 100.0)), label);
+                        }
+                        else
+                        {
+                            string sizeTxt = string.Format("{0} downloaded...", FormatBytes(ev.BytesReceived));
+                            SetCurrentProgress(true, 0, label, sizeTxt);
+                        }
+                    };
+
+                    await wc.DownloadFileTaskAsync(new Uri(url), partPath);
+                }
+                finally
+                {
+                    reg.Dispose();
+                }
             }
-            catch (Exception ex)
+
+            if (ct.IsCancellationRequested)
             {
-                Log("[WARN] Could not create Desktop shortcut: " + ex.Message);
+                if (File.Exists(partPath)) { try { File.Delete(partPath); } catch { } }
+                throw new OperationCanceledException(ct);
+            }
+
+            if (File.Exists(destPath)) File.Delete(destPath);
+            File.Move(partPath, destPath);
+        }
+
+        private static string SanitizeRelativePath(string rootDir, string relPath)
+        {
+            string combined = Path.GetFullPath(Path.Combine(rootDir, relPath.Replace('/', Path.DirectorySeparatorChar)));
+            string fullRoot = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!combined.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Blocked unsafe path in archive: " + relPath);
+            return combined;
+        }
+
+        private void ExtractRepoPayloadFromZip(string zipPath, string installDir)
+        {
+            using (ZipArchive archive = ZipFile.OpenRead(zipPath))
+            {
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name)) continue;
+
+                    string full = entry.FullName.Replace('\\', '/');
+                    int slashIdx = full.IndexOf('/');
+                    if (slashIdx < 0) continue;
+
+                    string rel = full.Substring(slashIdx + 1);
+                    if (string.IsNullOrEmpty(rel)) continue;
+
+                    string targetRel = null;
+                    if (rel.Equals("dist/NothingLink.exe", StringComparison.OrdinalIgnoreCase) ||
+                        rel.Equals("NothingLink.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetRel = "NothingLink.exe";
+                    }
+                    else if (rel.StartsWith("core/", StringComparison.OrdinalIgnoreCase) ||
+                             rel.StartsWith("server/", StringComparison.OrdinalIgnoreCase) ||
+                             rel.StartsWith("assets/", StringComparison.OrdinalIgnoreCase) ||
+                             rel.Equals("LICENSE", StringComparison.OrdinalIgnoreCase))
+                    {
+                        targetRel = rel;
+                    }
+
+                    if (targetRel == null) continue;
+
+                    string destFile = SanitizeRelativePath(installDir, targetRel);
+                    string dir = Path.GetDirectoryName(destFile);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    entry.ExtractToFile(destFile, true);
+                }
             }
         }
 
-        private async void BtnStartSetup_Click(object sender, RoutedEventArgs e)
+        private async Task<CmdResult> RunProcessAsync(string file, string args, string workDir = null, int timeoutMs = 15000)
         {
-            if (_isRunningSetup) return;
-            _isRunningSetup = true;
-            BtnStartSetup.IsEnabled = false;
+            return await Task.Run(delegate
+            {
+                try
+                {
+                    using (var p = new Process())
+                    {
+                        p.StartInfo = new ProcessStartInfo
+                        {
+                            FileName = file,
+                            Arguments = args,
+                            WorkingDirectory = workDir ?? _installDir,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        };
+                        p.Start();
+                        string stdout = p.StandardOutput.ReadToEnd();
+                        string stderr = p.StandardError.ReadToEnd();
+                        if (!p.WaitForExit(timeoutMs))
+                        {
+                            try { p.Kill(); } catch { }
+                            return new CmdResult { ExitCode = -2, Output = stdout, Error = "Command timed out." };
+                        }
+                        return new CmdResult
+                        {
+                            ExitCode = p.ExitCode,
+                            Output = stdout != null ? stdout.Trim() : "",
+                            Error = stderr != null ? stderr.Trim() : ""
+                        };
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return new CmdResult { ExitCode = -1, Output = "", Error = ex.Message };
+                }
+            });
+        }
+
+        private void CreateShortcutFile(string lnkPath, string targetExe, string workingDir, string iconLoc, string desc)
+        {
+            string dir = Path.GetDirectoryName(lnkPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+            dynamic shell = Activator.CreateInstance(shellType);
+            dynamic shortcut = shell.CreateShortcut(lnkPath);
+            shortcut.TargetPath = targetExe;
+            shortcut.WorkingDirectory = workingDir;
+            shortcut.IconLocation = iconLoc;
+            shortcut.Description = desc;
+            shortcut.Save();
+        }
+
+        private string CreateShortcuts()
+        {
+            if (!File.Exists(_appExePath)) return "Skipped (NothingLink.exe missing)";
+            List<string> created = new List<string>();
+
+            if (ChkDesktopShortcut.IsChecked == true)
+            {
+                try
+                {
+                    string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                    string lnk = Path.Combine(desktop, "Nothing Link.lnk");
+                    CreateShortcutFile(lnk, _appExePath, _installDir, _appExePath + ",0", "Nothing Link 120 FPS Screen Mirroring & Remote Control");
+                    Log("Desktop shortcut saved: " + lnk);
+                    created.Add("Desktop");
+                }
+                catch (Exception ex)
+                {
+                    Log("[WARN] Could not create Desktop shortcut: " + ex.Message);
+                }
+            }
+
+            if (ChkStartMenuShortcut.IsChecked == true)
+            {
+                try
+                {
+                    string startPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                    string smLnk = Path.Combine(startPrograms, "Nothing Link", "Nothing Link.lnk");
+                    CreateShortcutFile(smLnk, _appExePath, _installDir, _appExePath + ",0", "Nothing Link 120 FPS Screen Mirroring & Remote Control");
+                    Log("Start Menu shortcut saved: " + smLnk);
+                    created.Add("Start Menu");
+                }
+                catch (Exception ex)
+                {
+                    Log("[WARN] Could not create Start Menu shortcut: " + ex.Message);
+                }
+            }
+
+            return created.Count > 0 ? string.Join(" & ", created.ToArray()) + " shortcut(s) created" : "No shortcuts selected";
+        }
+
+        private async Task<bool> SetupConnectedPhoneAsync()
+        {
+            if (!File.Exists(_adbPath))
+            {
+                Log("[NOTICE] ADB engine missing; cannot scan USB yet.");
+                return false;
+            }
+
+            string phoneId = "";
+            bool unauthorized = false;
+            var devRes = await RunProcessAsync(_adbPath, "devices", _installDir, 6000);
+            foreach (string raw in devRes.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string l = raw.Trim();
+                if (l.EndsWith("\tdevice")) { phoneId = l.Split('\t')[0].Trim(); break; }
+                if (l.EndsWith("\tunauthorized")) { unauthorized = true; }
+            }
+
+            if (string.IsNullOrEmpty(phoneId))
+            {
+                if (unauthorized)
+                {
+                    Log("[NOTICE] Phone found via USB, tap 'Allow USB debugging' on your Nothing Phone.");
+                }
+                else
+                {
+                    Log("[NOTICE] No USB phone plugged in right now (you can run '1-Click Phone Setup' anytime later).");
+                }
+                return false;
+            }
+
+            Log("USB Phone detected: " + phoneId);
+            if (File.Exists(_apkPath))
+            {
+                Log("Installing Companion APK to " + phoneId + "...");
+                var inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r -d \"{1}\"", phoneId, _apkPath), _installDir, 45000);
+                string instMsg = (inst.Output + " " + inst.Error).Trim();
+                if (instMsg.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || instMsg.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
+                {
+                    Log("Migrating from old debug-signed companion build to Release-signed APK...");
+                    await RunProcessAsync(_adbPath, "-s " + phoneId + " uninstall com.nothing.link.companion", _installDir, 12000);
+                    inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r \"{1}\"", phoneId, _apkPath), _installDir, 45000);
+                    instMsg = (inst.Output + " " + inst.Error).Trim();
+                }
+                Log("APK Install: " + instMsg);
+            }
+            else
+            {
+                Log("[NOTICE] Companion APK not cached locally; skipping USB APK push.");
+            }
+
+            Log("Granting permissions & battery optimization whitelist...");
+            foreach (string pkg in new[] { "com.nothing.link.companion", "com.nothing.link.companion.debug" })
+            {
+                await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " android.permission.POST_NOTIFICATIONS");
+                await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " moe.shizuku.manager.permission.API_V23");
+                await RunProcessAsync(_adbPath, "-s " + phoneId + " shell dumpsys deviceidle whitelist +" + pkg);
+            }
+            await RunProcessAsync(_adbPath, "-s " + phoneId + " shell settings put secure enabled_accessibility_services com.nothing.link.companion/com.nothing.link.companion.service.NothingAccessibilityService");
+            await RunProcessAsync(_adbPath, "-s " + phoneId + " shell settings put secure accessibility_enabled 1");
+
+            Log("Starting Shizuku service dynamically...");
+            string shizukuShell = "p=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2); if [ x$p != x ]; then d=$(dirname $p); if [ -f $d/lib/arm64/libshizuku.so ]; then $d/lib/arm64/libshizuku.so; elif [ -f $d/lib/arm/libshizuku.so ]; then $d/lib/arm/libshizuku.so; else sh /sdcard/Android/data/moe.shizuku.privileged.api/starter.sh; fi; else echo SHIZUKU_NOT_INSTALLED; fi";
+            var shRes = await RunProcessAsync(_adbPath, "-s " + phoneId + " shell \"" + shizukuShell + "\"", _installDir, 10000);
+            if (shRes.Output.Contains("SHIZUKU_NOT_INSTALLED")) Log("[NOTICE] Shizuku app not installed on phone yet.");
+            else if (!string.IsNullOrEmpty(shRes.Output)) Log("Shizuku: " + shRes.Output);
+
+            Log("Opening Wireless ADB Port 5555...");
+            await RunProcessAsync(_adbPath, "-s " + phoneId + " tcpip 5555");
+            await RunProcessAsync(_adbPath, "-s " + phoneId + " shell monkey -p com.nothing.link.companion -c android.intent.category.LAUNCHER 1");
+            Log("Phone companion setup complete!");
+            return true;
+        }
+
+        private async Task RunInstallPipelineAsync()
+        {
+            _isInstalling = true;
+            _installSucceeded = false;
+            _usbSetupDone = false;
+            _cts = new CancellationTokenSource();
+            CancellationToken ct = _cts.Token;
+
+            TxtLog.Clear();
+            SetRowState(DotCore, LblCore, "#555565", "Pending");
+            SetRowState(DotEngine, LblEngine, "#555565", "Pending");
+            SetRowState(DotApk, LblApk, "#555565", "Pending");
+            SetRowState(DotFinishStep, LblFinishStep, "#555565", "Pending");
+            SetOverallProgress(2, "Initializing installation...");
+            SetCurrentProgress(false, 0, "Preparing folders...", "");
 
             try
             {
-                Log("=== STARTING NOTHING LINK FULL SETUP ===");
-                SaveSecurityToIni();
-                Log("Saved Auto-Unlock configuration to settings.ini.");
+                Directory.CreateDirectory(_installDir);
+                Log("Install directory: " + _installDir);
 
-                // 1. Download Scrcpy & ADB if missing
+                // STEP 1: Download Nothing Link core package (NothingLink.exe, core/, server/, assets/)
+                SetRowState(DotCore, LblCore, "#38BDF8", "Downloading...");
+                Log("Downloading Nothing Link PC runtime from GitHub...");
+                string repoZipTmp = Path.Combine(Path.GetTempPath(), "nothing_link_main_" + DateTime.Now.Ticks + ".zip");
+                await DownloadFileWithProgressAsync(REPO_ZIP_URL, repoZipTmp, "Downloading Nothing Link Core Package...", 5, 20, ct);
+
+                SetOverallProgress(26, "Extracting Nothing Link files...");
+                SetCurrentProgress(true, 0, "Extracting NothingLink.exe, core scripts & web dashboard...", "");
+                await Task.Run(delegate
+                {
+                    ExtractRepoPayloadFromZip(repoZipTmp, _installDir);
+                    try { File.Delete(repoZipTmp); } catch { }
+                }, ct);
+
+                if (!File.Exists(_appExePath))
+                {
+                    Log("Downloading NothingLink.exe payload directly...");
+                    await DownloadFileWithProgressAsync(APP_EXE_RAW_URL, _appExePath, "Downloading NothingLink.exe...", 26, 4, ct);
+                }
+
+                // Copy Setup executable into InstallDir so in-app Setup button works
+                try
+                {
+                    string selfExe = Process.GetCurrentProcess().MainModule.FileName;
+                    string dstSetup = Path.Combine(_installDir, "NothingLink-Setup.exe");
+                    if (!string.IsNullOrEmpty(selfExe) &&
+                        !string.Equals(Path.GetFullPath(selfExe), Path.GetFullPath(dstSetup), StringComparison.OrdinalIgnoreCase))
+                    {
+                        File.Copy(selfExe, dstSetup, true);
+                    }
+                }
+                catch { }
+
+                SetRowState(DotCore, LblCore, "#10B981", "Installed OK");
+                Log("NothingLink.exe, core scripts & web server installed.");
+
+                // STEP 2: Download Scrcpy v3.3.4 & ADB
                 if (!File.Exists(_adbPath) || !File.Exists(_scrcpyPath))
                 {
-                    SetStep(DotEngine, LblEngine, "#38BDF8", "Downloading Scrcpy...");
-                    Log("Downloading portable Scrcpy v3.3.4 & ADB from GitHub...");
-                    string scrcpyDir = Path.Combine(_rootDir, "bin", "scrcpy");
+                    SetRowState(DotEngine, LblEngine, "#38BDF8", "Downloading...");
+                    Log("Downloading Portable Scrcpy v3.3.4 & ADB Engine...");
+                    string scrcpyDir = Path.Combine(_installDir, "bin", "scrcpy");
                     string zipTmp = Path.Combine(Path.GetTempPath(), "scrcpy-win64-v3.3.4.zip");
                     string extTmp = Path.Combine(Path.GetTempPath(), "scrcpy_setup_" + DateTime.Now.Ticks);
 
+                    await DownloadFileWithProgressAsync(SCRCPY_ZIP_URL, zipTmp, "Downloading Scrcpy v3.3.4 & ADB...", 30, 30, ct);
+
+                    SetCurrentProgress(true, 0, "Extracting Scrcpy & ADB engine...", "");
                     await Task.Run(delegate
                     {
-                        using (var wc = new WebClient())
-                        {
-                            wc.Headers.Add("User-Agent", "NothingLink-Setup");
-                            wc.DownloadFile(SCRCPY_ZIP_URL, zipTmp);
-                        }
                         if (Directory.Exists(extTmp)) Directory.Delete(extTmp, true);
                         ZipFile.ExtractToDirectory(zipTmp, extTmp);
                         Directory.CreateDirectory(scrcpyDir);
@@ -336,165 +752,228 @@ namespace NothingLinkSetup
                         }
                         try { File.Delete(zipTmp); } catch { }
                         try { Directory.Delete(extTmp, true); } catch { }
-                    });
+                    }, ct);
                     Log("Portable Scrcpy & ADB installed.");
-                }
-
-                // 2. Download Companion APK if missing
-                if (!File.Exists(_apkPath))
-                {
-                    SetStep(DotEngine, LblEngine, "#38BDF8", "Downloading APK...");
-                    Log("Downloading Companion APK from GitHub Releases...");
-                    Directory.CreateDirectory(Path.Combine(_rootDir, "companion"));
-                    try
-                    {
-                        await Task.Run(delegate
-                        {
-                            using (var wc = new WebClient())
-                            {
-                                wc.Headers.Add("User-Agent", "NothingLink-Setup");
-                                wc.DownloadFile(APK_RELEASE_URL, _apkPath);
-                            }
-                        });
-                        Log("Companion APK downloaded.");
-                    }
-                    catch (Exception apkEx)
-                    {
-                        Log("[WARN] Could not download APK: " + apkEx.Message);
-                    }
-                }
-                SetStep(DotEngine, LblEngine, File.Exists(_adbPath) ? "#10B981" : "#EF4444", File.Exists(_adbPath) ? "Installed OK" : "Missing");
-
-                // 3. Install Node server modules if Node.js exists
-                if (File.Exists(Path.Combine(_serverDir, "package.json")))
-                {
-                    var nodeChk = await RunProcessAsync("cmd.exe", "/c node -v", _rootDir, 3000);
-                    if (nodeChk.ExitCode == 0)
-                    {
-                        SetStep(DotServer, LblServer, "#38BDF8", "Installing npm...");
-                        Log("Node.js " + nodeChk.Output + " detected. Installing Cloud Dashboard packages...");
-                        await RunProcessAsync("cmd.exe", "/c npm install --no-audit --no-fund --silent", _serverDir, 60000);
-                        SetStep(DotServer, LblServer, "#10B981", "Ready");
-                        Log("Cloud Server dependencies ready.");
-                    }
-                    else
-                    {
-                        SetStep(DotServer, LblServer, "#888898", "Skipped (No Node.js)");
-                        Log("Node.js not detected (optional for 5G Web Dashboard). Direct USB/Hotspot mirroring works without Node.js.");
-                    }
-                }
-
-                // 4. Phone detection & setup
-                string phoneId = "";
-                var devRes = await RunProcessAsync(_adbPath, "devices", _rootDir, 5000);
-                foreach (string raw in devRes.Output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
-                {
-                    string l = raw.Trim();
-                    if (l.EndsWith("\tdevice")) { phoneId = l.Split('\t')[0].Trim(); break; }
-                }
-
-                if (string.IsNullOrEmpty(phoneId))
-                {
-                    SetStep(DotPhone, LblPhone, "#EAB308", "Not plugged in");
-                    SetStep(DotPhoneSetup, LblPhoneSetup, "#888898", "Skipped (Plug USB later)");
-                    Log("[NOTICE] No phone detected right now. PC setup is finished! When ready, plug USB and click '1-Click Phone Setup' inside NothingLink.exe.");
                 }
                 else
                 {
-                    SetStep(DotPhone, LblPhone, "#10B981", "Connected: " + phoneId);
-                    SetStep(DotPhoneSetup, LblPhoneSetup, "#38BDF8", "Installing APK...");
-
-                    if (File.Exists(_apkPath))
-                    {
-                        Log("Installing Companion APK to " + phoneId + "...");
-                        var inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r -d \"{1}\"", phoneId, _apkPath), _rootDir, 30000);
-                        string instMsg = (inst.Output + " " + inst.Error).Trim();
-                        if (instMsg.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || instMsg.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
-                        {
-                            Log("Migrating from old debug-signed companion build to Release-signed APK...");
-                            await RunProcessAsync(_adbPath, "-s " + phoneId + " uninstall com.nothing.link.companion", _rootDir, 10000);
-                            inst = await RunProcessAsync(_adbPath, string.Format("-s {0} install -r \"{1}\"", phoneId, _apkPath), _rootDir, 30000);
-                            instMsg = (inst.Output + " " + inst.Error).Trim();
-                        }
-                        Log("APK Install: " + instMsg);
-                    }
-
-                    Log("Granting permissions & battery optimization whitelist...");
-                    foreach (string pkg in new[] { "com.nothing.link.companion", "com.nothing.link.companion.debug" })
-                    {
-                        await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " android.permission.POST_NOTIFICATIONS");
-                        await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " moe.shizuku.manager.permission.API_V23");
-                        await RunProcessAsync(_adbPath, "-s " + phoneId + " shell dumpsys deviceidle whitelist +" + pkg);
-                    }
-                    await RunProcessAsync(_adbPath, "-s " + phoneId + " shell settings put secure enabled_accessibility_services com.nothing.link.companion/com.nothing.link.companion.service.NothingAccessibilityService");
-                    await RunProcessAsync(_adbPath, "-s " + phoneId + " shell settings put secure accessibility_enabled 1");
-
-                    Log("Starting Shizuku server dynamically...");
-                    string shizukuShell = "p=$(pm path moe.shizuku.privileged.api | head -n 1 | cut -d: -f2); if [ x$p != x ]; then d=$(dirname $p); if [ -f $d/lib/arm64/libshizuku.so ]; then $d/lib/arm64/libshizuku.so; elif [ -f $d/lib/arm/libshizuku.so ]; then $d/lib/arm/libshizuku.so; else sh /sdcard/Android/data/moe.shizuku.privileged.api/starter.sh; fi; else echo SHIZUKU_NOT_INSTALLED; fi";
-                    var shRes = await RunProcessAsync(_adbPath, "-s " + phoneId + " shell \"" + shizukuShell + "\"", _rootDir, 10000);
-                    if (shRes.Output.Contains("SHIZUKU_NOT_INSTALLED")) Log("[NOTICE] Shizuku app not installed on phone yet.");
-                    else if (!string.IsNullOrEmpty(shRes.Output)) Log("Shizuku: " + shRes.Output);
-
-                    Log("Opening Wireless ADB Port 5555...");
-                    await RunProcessAsync(_adbPath, "-s " + phoneId + " tcpip 5555");
-
-                    await RunProcessAsync(_adbPath, "-s " + phoneId + " shell monkey -p com.nothing.link.companion -c android.intent.category.LAUNCHER 1");
-                    SetStep(DotPhoneSetup, LblPhoneSetup, "#10B981", "Completed OK");
-                    Log("Phone companion setup complete!");
+                    Log("Scrcpy & ADB already present in target folder.");
                 }
+                SetRowState(DotEngine, LblEngine, File.Exists(_adbPath) ? "#10B981" : "#EF4444", File.Exists(_adbPath) ? "Installed OK" : "Missing");
 
-                CreateDesktopShortcut();
-
-                Log("=== SETUP COMPLETED SUCCESSFULLY! ===");
-                var resMsg = MessageBox.Show(
-                    "Nothing Link Setup is complete!\n\nClick OK to launch NothingLink.exe now.",
-                    "Setup Complete",
-                    MessageBoxButton.OKCancel,
-                    MessageBoxImage.Information);
-
-                if (resMsg == MessageBoxResult.OK && File.Exists(_appExePath))
+                // STEP 3: Android Companion APK + Node Server packages
+                bool wantApk = (ChkDownloadApk.IsChecked == true);
+                if (wantApk && !File.Exists(_apkPath))
                 {
-                    Process.Start(new ProcessStartInfo { FileName = _appExePath, WorkingDirectory = _rootDir });
-                    Close();
+                    SetRowState(DotApk, LblApk, "#38BDF8", "Downloading APK...");
+                    Log("Downloading Android Companion APK from GitHub Releases...");
+                    try
+                    {
+                        await DownloadFileWithProgressAsync(APK_RELEASE_URL, _apkPath, "Downloading Companion APK (GitHub)...", 60, 25, ct);
+                        Log("Companion APK saved: " + _apkPath);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception apkEx)
+                    {
+                        Log("[WARN] Could not download Companion APK right now: " + apkEx.Message);
+                        Log("[TIP] Download nothing-connect-companion.apk separately from GitHub Releases onto your phone.");
+                    }
                 }
+                else if (!wantApk)
+                {
+                    Log("Companion APK download unchecked (download separately on phone from GitHub Releases).");
+                }
+
+                if (File.Exists(Path.Combine(_serverDir, "package.json")))
+                {
+                    var nodeChk = await RunProcessAsync("cmd.exe", "/c node -v", _installDir, 4000);
+                    if (nodeChk.ExitCode == 0)
+                    {
+                        SetOverallProgress(86, "Installing Cloud Web Server packages...");
+                        SetCurrentProgress(true, 0, "Running npm install for Web Dashboard...", nodeChk.Output);
+                        Log("Node.js " + nodeChk.Output + " detected. Installing Cloud Web Dashboard modules...");
+                        await RunProcessAsync("cmd.exe", "/c npm install --no-audit --no-fund --silent", _serverDir, 60000);
+                    }
+                    else
+                    {
+                        Log("Node.js not found (optional for 5G Web Dashboard — USB/Hotspot mirroring needs no Node.js).");
+                    }
+                }
+
+                if (File.Exists(_apkPath)) SetRowState(DotApk, LblApk, "#10B981", "APK Ready");
+                else if (!wantApk) SetRowState(DotApk, LblApk, "#888898", "Separate APK on GitHub");
+                else SetRowState(DotApk, LblApk, "#EAB308", "Download from GitHub");
+
+                // STEP 4: Settings, Desktop Shortcut & Optional USB Setup
+                SetRowState(DotFinishStep, LblFinishStep, "#38BDF8", "Finalizing...");
+                SetOverallProgress(92, "Saving settings & creating shortcuts...");
+                SetCurrentProgress(true, 0, "Configuring settings.ini & Desktop shortcut...", "");
+
+                SaveSecurityToIni();
+                Log("Saved Auto-Unlock configuration to settings.ini.");
+                string shortcutStatus = CreateShortcuts();
+
+                SetOverallProgress(96, "Checking USB phone connection...");
+                _usbSetupDone = await SetupConnectedPhoneAsync();
+
+                SetRowState(DotFinishStep, LblFinishStep, "#10B981", "Done");
+                SetCurrentProgress(false, 100, "All installation steps finished.", "");
+                SetOverallProgress(100, "Installation Complete!");
+
+                _installSucceeded = true;
+
+                // Populate Finish page
+                LblFinalPath.Text = "Install Folder: " + _installDir;
+                LblShortcutSummary.Text = "Shortcuts: " + shortcutStatus;
+                if (_usbSetupDone)
+                {
+                    DotUsbFinish.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                    LblUsbFinish.Text = "Companion APK, permissions, Shizuku & Wireless ADB are already configured on your plugged-in phone!";
+                    BtnSetupPhoneNow.Visibility = Visibility.Collapsed;
+                }
+                else
+                {
+                    DotUsbFinish.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EAB308"));
+                    LblUsbFinish.Text = "No USB phone detected during setup. Plug in via USB anytime or grab nothing-connect-companion.apk from GitHub Releases.";
+                    BtnSetupPhoneNow.Visibility = Visibility.Visible;
+                }
+
+                Log("=== INSTALLATION COMPLETED SUCCESSFULLY ===");
+                _isInstalling = false;
+                ShowPage(4);
+            }
+            catch (OperationCanceledException)
+            {
+                Log("[CANCELLED] Installation cancelled by user.");
+                SetOverallProgress(0, "Installation cancelled");
+                SetCurrentProgress(false, 0, "Cancelled", "");
+                _isInstalling = false;
+                ShowPage(2);
             }
             catch (Exception ex)
             {
                 Log("[ERROR] Setup failed: " + ex.Message);
-                MessageBox.Show("Setup encountered an error:\n" + ex.Message, "Setup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                SetCurrentProgress(false, 0, "Error: " + ex.Message, "");
+                _isInstalling = false;
+                BtnCancel.Content = "Close";
+                MessageBox.Show("Installation failed:\n" + ex.Message, "Setup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowPage(2);
             }
             finally
             {
-                _isRunningSetup = false;
-                BtnStartSetup.IsEnabled = true;
+                _isInstalling = false;
+                if (_cts != null) { _cts.Dispose(); _cts = null; }
             }
         }
 
-        private void BtnLaunchApp_Click(object sender, RoutedEventArgs e)
+        private void BtnBack_Click(object sender, RoutedEventArgs e)
         {
-            SaveSecurityToIni();
-            if (File.Exists(_appExePath))
+            if (_currentPage == 2) ShowPage(1);
+        }
+
+        private async void BtnNext_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentPage == 1)
             {
-                Process.Start(new ProcessStartInfo { FileName = _appExePath, WorkingDirectory = _rootDir });
+                ShowPage(2);
+                return;
+            }
+
+            if (_currentPage == 2)
+            {
+                string rawPath = (TxtInstallPath.Text ?? "").Trim();
+                if (string.IsNullOrEmpty(rawPath))
+                {
+                    MessageBox.Show("Please enter or browse a valid installation folder.", "Install Path Required", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                try
+                {
+                    rawPath = Path.GetFullPath(rawPath);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Invalid installation path:\n" + ex.Message, "Invalid Path", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                UpdatePathsFromInstallDir(rawPath);
+                ShowPage(3);
+                await RunInstallPipelineAsync();
+                return;
+            }
+
+            if (_currentPage == 4)
+            {
+                if (_installSucceeded && ChkLaunchAfterFinish.IsChecked == true && File.Exists(_appExePath))
+                {
+                    try
+                    {
+                        Process.Start(new ProcessStartInfo { FileName = _appExePath, WorkingDirectory = _installDir });
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show("Could not launch Nothing Link:\n" + ex.Message, "Launch Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
                 Close();
             }
-            else
-            {
-                MessageBox.Show("NothingLink.exe was not found at:\n" + _appExePath, "Not Found", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
         }
 
-        private void LockType_Changed(object sender, RoutedEventArgs e)
+        private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
-            if (!IsLoaded) return;
-            if (RbPattern.IsChecked == true)
-                TxtLockHint.Text = "Grid: 123 top, 456 mid, 789 btm (e.g. 159873)";
-            else if (RbPin.IsChecked == true)
-                TxtLockHint.Text = "Enter numeric PIN (e.g. 1234)";
-            else if (RbPassword.IsChecked == true)
-                TxtLockHint.Text = "Enter alphanumeric password";
+            if (_isInstalling && _cts != null)
+            {
+                BtnCancel.IsEnabled = false;
+                BtnCancel.Content = "Cancelling...";
+                try { _cts.Cancel(); } catch { }
+                return;
+            }
+            Close();
+        }
+
+        private void BtnOpenInstallDir_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (Directory.Exists(_installDir))
+                    Process.Start(new ProcessStartInfo { FileName = _installDir, UseShellExecute = true });
+            }
+            catch { }
+        }
+
+        private void BtnOpenReleases_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = RELEASES_PAGE_URL, UseShellExecute = true });
+            }
+            catch { }
+        }
+
+        private async void BtnSetupPhoneNow_Click(object sender, RoutedEventArgs e)
+        {
+            BtnSetupPhoneNow.IsEnabled = false;
+            BtnSetupPhoneNow.Content = "Checking USB...";
+            bool ok = await SetupConnectedPhoneAsync();
+            if (ok)
+            {
+                DotUsbFinish.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                LblUsbFinish.Text = "Phone setup complete! Companion APK, permissions, Shizuku & Wireless ADB are ready.";
+                BtnSetupPhoneNow.Visibility = Visibility.Collapsed;
+            }
             else
-                TxtLockHint.Text = "No code needed (Swipe unlock)";
+            {
+                BtnSetupPhoneNow.IsEnabled = true;
+                BtnSetupPhoneNow.Content = "Retry USB Phone Setup";
+                MessageBox.Show(
+                    "No authorized phone detected via USB.\n\nEnsure USB Debugging is enabled in Developer Options and tap 'Allow USB debugging' on your Nothing Phone.",
+                    "USB Phone Not Found",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
         }
     }
 }
