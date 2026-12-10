@@ -19,6 +19,7 @@ local.properties
 
 # Logs & Diagnostics
 *.log
+*.mp4
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

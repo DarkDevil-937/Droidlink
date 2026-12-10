@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Microsoft.Win32;
 using WinForms = System.Windows.Forms;
 
 namespace NothingLinkSetup
@@ -34,18 +35,20 @@ namespace NothingLinkSetup
         private bool _isInstalling = false;
         private bool _installSucceeded = false;
         private bool _usbSetupDone = false;
+        private bool _isLightTheme = false;
         private CancellationTokenSource _cts = null;
 
-        private const string REPO_ZIP_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/archive/refs/heads/main.zip";
-        private const string APP_EXE_RAW_URL = "https://raw.githubusercontent.com/Hrishikeshnihal/Nothing-Link/main/dist/NothingLink.exe";
+        private const string REPO_ZIP_URL = "https://github.com/Hrishikeshnihal/DroidLink/archive/refs/heads/main.zip";
+        private const string APP_EXE_RAW_URL = "https://raw.githubusercontent.com/Hrishikeshnihal/DroidLink/main/dist/DroidLink.exe";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
-        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk";
-        private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/releases/tag/v3.0.0-PRO";
+        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest/download/droidlink-companion.apk";
+        private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest";
 
         public SetupWindow()
         {
             InitializeComponent();
             ConfigureSecurityProtocol();
+            ApplyTheme(IsWindowsLightTheme());
 
             _installDir = GetDefaultInstallPath();
             TxtInstallPath.Text = _installDir;
@@ -55,6 +58,75 @@ namespace NothingLinkSetup
             ShowPage(1);
 
             Closing += SetupWindow_Closing;
+        }
+
+        private bool IsWindowsLightTheme()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("AppsUseLightTheme");
+                        if (val != null) return Convert.ToInt32(val) == 1;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private void ApplyTheme(bool isLight)
+        {
+            _isLightTheme = isLight;
+            if (isLight)
+            {
+                Resources["BrushBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F3F6FA"));
+                Resources["BrushCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
+                Resources["BrushSubCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EBF1F6"));
+                Resources["BrushConsole"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
+                Resources["BrushBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+                Resources["BrushInputBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
+                Resources["BrushInputBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
+                Resources["BrushText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F172A"));
+                Resources["BrushMuted"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569"));
+                Resources["BrushConsoleText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E293B"));
+                Resources["BrushAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0284C7"));
+                Resources["BrushAccentHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0369A1"));
+                Resources["BrushTeal"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D9488"));
+                Resources["BrushBtnHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
+                Resources["BrushSuccessBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ECFDF5"));
+                BtnThemeToggle.Content = "Dark Mode";
+            }
+            else
+            {
+                Resources["BrushBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B1117"));
+                Resources["BrushCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#131C26"));
+                Resources["BrushSubCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#182330"));
+                Resources["BrushConsole"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#080D12"));
+                Resources["BrushBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#233242"));
+                Resources["BrushInputBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#182330"));
+                Resources["BrushInputBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2E4156"));
+                Resources["BrushText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F1F5F9"));
+                Resources["BrushMuted"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
+                Resources["BrushConsoleText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+                Resources["BrushAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0EA5E9"));
+                Resources["BrushAccentHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#38BDF8"));
+                Resources["BrushTeal"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#14B8A6"));
+                Resources["BrushBtnHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E2C3B"));
+                Resources["BrushSuccessBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F2622"));
+                BtnThemeToggle.Content = "Light Mode";
+            }
+            UpdateStepBadge(BadgeStep1, TxtStep1, _currentPage, 1);
+            UpdateStepBadge(BadgeStep2, TxtStep2, _currentPage, 2);
+            UpdateStepBadge(BadgeStep3, TxtStep3, _currentPage, 3);
+            UpdateStepBadge(BadgeStep4, TxtStep4, _currentPage, 4);
+        }
+
+        private void BtnThemeToggle_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyTheme(!_isLightTheme);
         }
 
         private void ConfigureSecurityProtocol()
@@ -72,7 +144,7 @@ namespace NothingLinkSetup
         private string GetDefaultInstallPath()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            return Path.Combine(localAppData, "Programs", "Nothing Link");
+            return Path.Combine(localAppData, "Programs", "DroidLink");
         }
 
         private void UpdatePathsFromInstallDir(string dir)
@@ -82,9 +154,9 @@ namespace NothingLinkSetup
             _installDir = clean;
             _adbPath = Path.Combine(_installDir, "bin", "scrcpy", "adb.exe");
             _scrcpyPath = Path.Combine(_installDir, "bin", "scrcpy", "scrcpy.exe");
-            _apkPath = Path.Combine(_installDir, "companion", "nothing-connect-companion.apk");
+            _apkPath = Path.Combine(_installDir, "companion", "droidlink-companion.apk");
             _iniPath = Path.Combine(_installDir, "settings.ini");
-            _appExePath = Path.Combine(_installDir, "NothingLink.exe");
+            _appExePath = Path.Combine(_installDir, "DroidLink.exe");
             _serverDir = Path.Combine(_installDir, "server");
         }
 
@@ -93,7 +165,7 @@ namespace NothingLinkSetup
             if (_isInstalling)
             {
                 var r = MessageBox.Show(
-                    "Nothing Link download & installation is still in progress.\n\nDo you want to cancel and exit setup?",
+                    "DroidLink download & installation is still in progress.\n\nDo you want to cancel and exit setup?",
                     "Cancel Setup",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
@@ -171,14 +243,14 @@ namespace NothingLinkSetup
             }
             else if (currentPage == stepNum)
             {
-                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D71921"));
-                text.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
+                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_isLightTheme ? "#0284C7" : "#0EA5E9"));
+                text.Foreground = (Brush)Resources["BrushText"];
                 text.FontWeight = FontWeights.Bold;
             }
             else
             {
-                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#22222C"));
-                text.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#888898"));
+                badge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_isLightTheme ? "#CBD5E1" : "#334155"));
+                text.Foreground = (Brush)Resources["BrushMuted"];
                 text.FontWeight = FontWeights.Normal;
             }
         }
@@ -264,7 +336,7 @@ namespace NothingLinkSetup
         {
             using (var dlg = new WinForms.FolderBrowserDialog())
             {
-                dlg.Description = "Choose folder to install Nothing Link";
+                dlg.Description = "Choose folder to install DroidLink";
                 dlg.ShowNewFolderButton = true;
                 try
                 {
@@ -282,12 +354,13 @@ namespace NothingLinkSetup
                 {
                     string chosen = dlg.SelectedPath.TrimEnd('\\');
                     string leaf = Path.GetFileName(chosen) ?? "";
-                    bool alreadyContainsApp = File.Exists(Path.Combine(chosen, "NothingLink.exe")) ||
+                    bool alreadyContainsApp = File.Exists(Path.Combine(chosen, "DroidLink.exe")) ||
+                                              File.Exists(Path.Combine(chosen, "NothingLink.exe")) ||
                                               File.Exists(Path.Combine(chosen, "settings.ini"));
                     if (!alreadyContainsApp &&
-                        leaf.IndexOf("Nothing", StringComparison.OrdinalIgnoreCase) < 0)
+                        leaf.IndexOf("DroidLink", StringComparison.OrdinalIgnoreCase) < 0)
                     {
-                        chosen = Path.Combine(chosen, "Nothing Link");
+                        chosen = Path.Combine(chosen, "DroidLink");
                     }
                     TxtInstallPath.Text = chosen;
                 }
@@ -357,7 +430,7 @@ namespace NothingLinkSetup
                 string iniText =
                     "[Network]\r\n" +
                     "WirelessIp=10.38.115.80\r\n" +
-                    "HotspotSsid=Nothing phone (2a) Plus\r\n\r\n" +
+                    "HotspotSsid=Android Phone Hotspot\r\n\r\n" +
                     "[Display]\r\n" +
                     "VirtualResolution=1920x1080\r\n" +
                     "MaxFps=120\r\n" +
@@ -410,7 +483,7 @@ namespace NothingLinkSetup
 
             using (var wc = new WebClient())
             {
-                wc.Headers.Add("User-Agent", "NothingLink-Setup/3.0");
+                wc.Headers.Add("User-Agent", "DroidLink-Setup/4.0");
                 CancellationTokenRegistration reg = ct.Register(delegate
                 {
                     try { wc.CancelAsync(); } catch { }
@@ -478,10 +551,11 @@ namespace NothingLinkSetup
                     if (string.IsNullOrEmpty(rel)) continue;
 
                     string targetRel = null;
-                    if (rel.Equals("dist/NothingLink.exe", StringComparison.OrdinalIgnoreCase) ||
-                        rel.Equals("NothingLink.exe", StringComparison.OrdinalIgnoreCase))
+                    if (rel.Equals("dist/DroidLink.exe", StringComparison.OrdinalIgnoreCase) ||
+                        rel.Equals("DroidLink.exe", StringComparison.OrdinalIgnoreCase) ||
+                        rel.Equals("dist/NothingLink.exe", StringComparison.OrdinalIgnoreCase))
                     {
-                        targetRel = "NothingLink.exe";
+                        targetRel = "DroidLink.exe";
                     }
                     else if (rel.StartsWith("core/", StringComparison.OrdinalIgnoreCase) ||
                              rel.StartsWith("server/", StringComparison.OrdinalIgnoreCase) ||
@@ -558,7 +632,7 @@ namespace NothingLinkSetup
 
         private string CreateShortcuts()
         {
-            if (!File.Exists(_appExePath)) return "Skipped (NothingLink.exe missing)";
+            if (!File.Exists(_appExePath)) return "Skipped (DroidLink.exe missing)";
             List<string> created = new List<string>();
 
             if (ChkDesktopShortcut.IsChecked == true)
@@ -566,8 +640,8 @@ namespace NothingLinkSetup
                 try
                 {
                     string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                    string lnk = Path.Combine(desktop, "Nothing Link.lnk");
-                    CreateShortcutFile(lnk, _appExePath, _installDir, _appExePath + ",0", "Nothing Link 120 FPS Screen Mirroring & Remote Control");
+                    string lnk = Path.Combine(desktop, "DroidLink.lnk");
+                    CreateShortcutFile(lnk, _appExePath, _installDir, _appExePath + ",0", "DroidLink 120 FPS Android Screen Mirroring & Remote Control");
                     Log("Desktop shortcut saved: " + lnk);
                     created.Add("Desktop");
                 }
@@ -582,8 +656,8 @@ namespace NothingLinkSetup
                 try
                 {
                     string startPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                    string smLnk = Path.Combine(startPrograms, "Nothing Link", "Nothing Link.lnk");
-                    CreateShortcutFile(smLnk, _appExePath, _installDir, _appExePath + ",0", "Nothing Link 120 FPS Screen Mirroring & Remote Control");
+                    string smLnk = Path.Combine(startPrograms, "DroidLink", "DroidLink.lnk");
+                    CreateShortcutFile(smLnk, _appExePath, _installDir, _appExePath + ",0", "DroidLink 120 FPS Android Screen Mirroring & Remote Control");
                     Log("Start Menu shortcut saved: " + smLnk);
                     created.Add("Start Menu");
                 }
@@ -618,7 +692,7 @@ namespace NothingLinkSetup
             {
                 if (unauthorized)
                 {
-                    Log("[NOTICE] Phone found via USB, tap 'Allow USB debugging' on your Nothing Phone.");
+                    Log("[NOTICE] Phone found via USB, tap 'Allow USB debugging' on your Android phone.");
                 }
                 else
                 {
@@ -691,14 +765,14 @@ namespace NothingLinkSetup
                 Directory.CreateDirectory(_installDir);
                 Log("Install directory: " + _installDir);
 
-                // STEP 1: Download Nothing Link core package (NothingLink.exe, core/, server/, assets/)
-                SetRowState(DotCore, LblCore, "#38BDF8", "Downloading...");
-                Log("Downloading Nothing Link PC runtime from GitHub...");
-                string repoZipTmp = Path.Combine(Path.GetTempPath(), "nothing_link_main_" + DateTime.Now.Ticks + ".zip");
-                await DownloadFileWithProgressAsync(REPO_ZIP_URL, repoZipTmp, "Downloading Nothing Link Core Package...", 5, 20, ct);
+                // STEP 1: Download DroidLink core package (DroidLink.exe, core/, server/, assets/)
+                SetRowState(DotCore, LblCore, "#0EA5E9", "Downloading...");
+                Log("Downloading DroidLink PC runtime from GitHub...");
+                string repoZipTmp = Path.Combine(Path.GetTempPath(), "droidlink_main_" + DateTime.Now.Ticks + ".zip");
+                await DownloadFileWithProgressAsync(REPO_ZIP_URL, repoZipTmp, "Downloading DroidLink Core Package...", 5, 20, ct);
 
-                SetOverallProgress(26, "Extracting Nothing Link files...");
-                SetCurrentProgress(true, 0, "Extracting NothingLink.exe, core scripts & web dashboard...", "");
+                SetOverallProgress(26, "Extracting DroidLink files...");
+                SetCurrentProgress(true, 0, "Extracting DroidLink.exe, core scripts & web dashboard...", "");
                 await Task.Run(delegate
                 {
                     ExtractRepoPayloadFromZip(repoZipTmp, _installDir);
@@ -707,15 +781,15 @@ namespace NothingLinkSetup
 
                 if (!File.Exists(_appExePath))
                 {
-                    Log("Downloading NothingLink.exe payload directly...");
-                    await DownloadFileWithProgressAsync(APP_EXE_RAW_URL, _appExePath, "Downloading NothingLink.exe...", 26, 4, ct);
+                    Log("Downloading DroidLink.exe payload directly...");
+                    await DownloadFileWithProgressAsync(APP_EXE_RAW_URL, _appExePath, "Downloading DroidLink.exe...", 26, 4, ct);
                 }
 
                 // Copy Setup executable into InstallDir so in-app Setup button works
                 try
                 {
                     string selfExe = Process.GetCurrentProcess().MainModule.FileName;
-                    string dstSetup = Path.Combine(_installDir, "NothingLink-Setup.exe");
+                    string dstSetup = Path.Combine(_installDir, "DroidLink-Setup.exe");
                     if (!string.IsNullOrEmpty(selfExe) &&
                         !string.Equals(Path.GetFullPath(selfExe), Path.GetFullPath(dstSetup), StringComparison.OrdinalIgnoreCase))
                     {
@@ -725,7 +799,7 @@ namespace NothingLinkSetup
                 catch { }
 
                 SetRowState(DotCore, LblCore, "#10B981", "Installed OK");
-                Log("NothingLink.exe, core scripts & web server installed.");
+                Log("DroidLink.exe, core scripts & web server installed.");
 
                 // STEP 2: Download Scrcpy v3.3.4 & ADB
                 if (!File.Exists(_adbPath) || !File.Exists(_scrcpyPath))
@@ -779,7 +853,7 @@ namespace NothingLinkSetup
                     catch (Exception apkEx)
                     {
                         Log("[WARN] Could not download Companion APK right now: " + apkEx.Message);
-                        Log("[TIP] Download nothing-connect-companion.apk separately from GitHub Releases onto your phone.");
+                        Log("[TIP] Download droidlink-companion.apk separately from GitHub Releases onto your phone.");
                     }
                 }
                 else if (!wantApk)
@@ -837,7 +911,7 @@ namespace NothingLinkSetup
                 else
                 {
                     DotUsbFinish.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EAB308"));
-                    LblUsbFinish.Text = "No USB phone detected during setup. Plug in via USB anytime or grab nothing-connect-companion.apk from GitHub Releases.";
+                    LblUsbFinish.Text = "No USB phone detected during setup. Plug in via USB anytime or grab droidlink-companion.apk from GitHub Releases.";
                     BtnSetupPhoneNow.Visibility = Visibility.Visible;
                 }
 
@@ -915,7 +989,7 @@ namespace NothingLinkSetup
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show("Could not launch Nothing Link:\n" + ex.Message, "Launch Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show("Could not launch DroidLink:\n" + ex.Message, "Launch Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
                 Close();
@@ -969,7 +1043,7 @@ namespace NothingLinkSetup
                 BtnSetupPhoneNow.IsEnabled = true;
                 BtnSetupPhoneNow.Content = "Retry USB Phone Setup";
                 MessageBox.Show(
-                    "No authorized phone detected via USB.\n\nEnsure USB Debugging is enabled in Developer Options and tap 'Allow USB debugging' on your Nothing Phone.",
+                    "No authorized phone detected via USB.\n\nEnsure USB Debugging is enabled in Developer Options and tap 'Allow USB debugging' on your Android phone.",
                     "USB Phone Not Found",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);

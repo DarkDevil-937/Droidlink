@@ -4,51 +4,28 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Left Device: Phone frame (safe zone 24..84) -->
+    <!-- Left Phone Card -->
     <path
-        android:fillColor="#101016"
-        android:strokeColor="#FAFAFE"
-        android:strokeWidth="2.8"
-        android:pathData="M29,34 L45,34 Q49,34 49,38 L49,70 Q49,74 45,74 L29,74 Q25,74 25,70 L25,38 Q25,34 29,34 Z" />
-    <!-- Phone top punch-hole camera -->
+        android:fillColor="#0B1420"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="4.5"
+        android:pathData="M30,30 L52,30 A5,5 0 0,1 57,35 L57,69 A5,5 0 0,1 52,74 L30,74 A5,5 0 0,1 25,69 L25,35 A5,5 0 0,1 30,30 Z" />
+    <!-- Right PC Card -->
     <path
-        android:fillColor="#AAAABB"
-        android:pathData="M37,37.8a1.2,1.2 0 1,0 0,2.4a1.2,1.2 0 1,0 0,-2.4z" />
-
-    <!-- Right Device: PC Display frame with dark cutout stroke -->
+        android:fillColor="#0D1C28"
+        android:strokeColor="#14B8A6"
+        android:strokeWidth="4.5"
+        android:pathData="M48,40 L78,40 A5,5 0 0,1 83,45 L83,73 A5,5 0 0,1 78,78 L48,78 A5,5 0 0,1 43,73 L43,45 A5,5 0 0,1 48,40 Z" />
+    <!-- Bridge Link Line -->
     <path
-        android:fillColor="#0B0B0F"
-        android:pathData="M46,38.5 L80,38.5 Q85,38.5 85,43.5 L85,63.5 Q85,68.5 80,68.5 L46,68.5 Q41,68.5 41,63.5 L41,43.5 Q41,38.5 46,38.5 Z" />
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M40,51 L67,58" />
     <path
-        android:fillColor="#16161E"
-        android:strokeColor="#F0F0F8"
-        android:strokeWidth="2.8"
-        android:pathData="M47,40.5 L79,40.5 Q83,40.5 83,44.5 L83,62.5 Q83,66.5 79,66.5 L47,66.5 Q43,66.5 43,62.5 L43,44.5 Q43,40.5 47,40.5 Z" />
-
-    <!-- PC Display minimal stand -->
+        android:fillColor="#38BDF8"
+        android:pathData="M40,46 A5,5 0 1,1 39.9,46 Z" />
     <path
-        android:fillColor="#D4D4DC"
-        android:pathData="M57.5,71.5 L68.5,71.5 A1.2,1.2 0 0,1 68.5,73.9 L57.5,73.9 A1.2,1.2 0 0,1 57.5,71.5 Z" />
-
-    <!-- Red Link Bridge Pulse -->
-    <path
-        android:fillColor="#99D71921"
-        android:pathData="M37,52.6 L63,52.6 L63,54.4 L37,54.4 Z" />
-    <path
-        android:fillColor="#D71921"
-        android:pathData="M37,51.3a2.2,2.2 0 1,0 0,4.4a2.2,2.2 0 1,0 0,-4.4z" />
-    <path
-        android:fillColor="#D71921"
-        android:pathData="M63,51.1a2.4,2.4 0 1,0 0,4.8a2.4,2.4 0 1,0 0,-4.8z" />
-    <path
-        android:fillColor="#F22A34"
-        android:pathData="M50,50.0a3.5,3.5 0 1,0 0,7.0a3.5,3.5 0 1,0 0,-7.0z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,52.3a1.2,1.2 0 1,0 0,2.4a1.2,1.2 0 1,0 0,-2.4z" />
-
-    <!-- Active status dot top-right of screen -->
-    <path
-        android:fillColor="#D71921"
-        android:pathData="M77.5,43.5a1.5,1.5 0 1,0 0,3.0a1.5,1.5 0 1,0 0,-3.0z" />
+        android:fillColor="#14B8A6"
+        android:pathData="M67,53 A5,5 0 1,1 66.9,53 Z" />
 </vector>

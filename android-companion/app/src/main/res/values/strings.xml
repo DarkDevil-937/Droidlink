@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Nothing Link</string>
-    <string name="accessibility_description">Enables automated pattern unlock (159873) and cross-screen control for Nothing Link PC streaming.</string>
+    <string name="app_name">DroidLink</string>
+    <string name="accessibility_description">Enables automated pattern unlock and cross-screen control for DroidLink PC streaming across Android devices.</string>
 </resources>

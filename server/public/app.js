@@ -182,7 +182,7 @@ async function ensureTunnelConnected() {
 
       const timeoutTimer = setTimeout(() => {
         if (!isTunnelActive) {
-          reject(new Error('Cloud tunnel handshake timed out. Ensure Nothing Link is open on phone.'));
+          reject(new Error('Cloud tunnel handshake timed out. Ensure DroidLink is open on phone.'));
         }
       }, 15000);
 

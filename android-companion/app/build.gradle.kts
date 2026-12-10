@@ -21,8 +21,8 @@ android {
         applicationId = "com.nothing.link.companion"
         minSdk = 31
         targetSdk = 35
-        versionCode = 26
-        versionName = "3.0.1-PRO"
+        versionCode = 27
+        versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

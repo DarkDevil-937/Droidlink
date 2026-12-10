@@ -1,7 +1,11 @@
 package com.nothing.link.companion
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
@@ -10,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,25 +37,92 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 import com.nothing.link.companion.service.CloudService
 import com.nothing.link.companion.service.NothingAccessibilityService
+import com.nothing.link.companion.service.ReleaseUpdateInfo
 import com.nothing.link.companion.service.ShizukuManager
+import com.nothing.link.companion.service.UpdateChecker
 import kotlinx.coroutines.*
+
+data class DroidLinkPalette(
+    val isDark: Boolean,
+    val background: Color,
+    val card: Color,
+    val subCard: Color,
+    val border: Color,
+    val textPrimary: Color,
+    val textMuted: Color,
+    val primaryAccent: Color,
+    val secondaryTeal: Color,
+    val success: Color,
+    val warning: Color,
+    val danger: Color
+)
+
+fun droidLinkPalette(dark: Boolean): DroidLinkPalette {
+    return if (dark) {
+        DroidLinkPalette(
+            isDark = true,
+            background = Color(0xFF0B1117),
+            card = Color(0xFF131C26),
+            subCard = Color(0xFF182330),
+            border = Color(0xFF233242),
+            textPrimary = Color(0xFFF1F5F9),
+            textMuted = Color(0xFF94A3B8),
+            primaryAccent = Color(0xFF0EA5E9),
+            secondaryTeal = Color(0xFF14B8A6),
+            success = Color(0xFF10B981),
+            warning = Color(0xFFF59E0B),
+            danger = Color(0xFFF43F5E)
+        )
+    } else {
+        DroidLinkPalette(
+            isDark = false,
+            background = Color(0xFFF3F6FA),
+            card = Color(0xFFFFFFFF),
+            subCard = Color(0xFFEBF1F6),
+            border = Color(0xFFCBD5E1),
+            textPrimary = Color(0xFF0F172A),
+            textMuted = Color(0xFF475569),
+            primaryAccent = Color(0xFF0284C7),
+            secondaryTeal = Color(0xFF0D9488),
+            success = Color(0xFF059669),
+            warning = Color(0xFFD97706),
+            danger = Color(0xFFDC2626)
+        )
+    }
+}
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
+
         val serviceIntent = Intent(this, CloudService::class.java)
         startForegroundService(serviceIntent)
 
         setContent {
-            NothingLinkApp(this)
+            DroidLinkApp(this)
         }
     }
 }
 
 @Composable
-fun NothingLinkApp(context: Context) {
+fun DroidLinkApp(context: Context) {
+    val systemDark = isSystemInDarkTheme()
+    // 0 = Auto (Follow System), 1 = Light Slate, 2 = Dark Slate
+    var themeMode by remember { mutableStateOf(0) }
+    val useDark = when (themeMode) {
+        1 -> false
+        2 -> true
+        else -> systemDark
+    }
+    val palette = droidLinkPalette(useDark)
+
     var hasShizuku by remember { mutableStateOf(ShizukuManager.hasShizukuPermission()) }
     var isShizukuRunning by remember { mutableStateOf(ShizukuManager.isShizukuRunning()) }
     var hasA11y by remember { mutableStateOf(NothingAccessibilityService.instance != null) }
@@ -67,9 +139,25 @@ fun NothingLinkApp(context: Context) {
     var showPatternDialog by remember { mutableStateOf(false) }
     var savedPattern by remember { mutableStateOf(NothingAccessibilityService.getSavedPattern(context)) }
 
+    var availableUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdates by remember { mutableStateOf(false) }
+    val installedVersion = remember { UpdateChecker.getCurrentVersionName(context) }
+
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
+        // Automatic GitHub Release update check cleanly off the main thread
+        launch(Dispatchers.IO) {
+            val info = UpdateChecker.checkLatestRelease(context, notifyOs = true)
+            if (info != null) {
+                withContext(Dispatchers.Main) {
+                    availableUpdate = info
+                    showUpdateDialog = true
+                }
+            }
+        }
+
         while (true) {
             hasShizuku = ShizukuManager.hasShizukuPermission()
             isShizukuRunning = ShizukuManager.isShizukuRunning()
@@ -86,14 +174,14 @@ fun NothingLinkApp(context: Context) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070709))
+            .background(palette.background)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp)
+                .padding(18.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header Pill
             Row(
@@ -101,50 +189,113 @@ fun NothingLinkApp(context: Context) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.border, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFD71921))
+                            .background(palette.primaryAccent)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "DROIDLINK",
+                            color = palette.textPrimary,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                        Text(
+                            text = "Android Companion • v$installedVersion",
+                            color = palette.textMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(palette.subCard)
+                        .border(1.dp, palette.border, CircleShape)
+                        .clickable { themeMode = (themeMode + 1) % 3 }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
                     Text(
-                        text = "NOTHING LINK",
-                        color = Color.White,
+                        text = when (themeMode) {
+                            1 -> "LIGHT"
+                            2 -> "DARK"
+                            else -> "AUTO"
+                        },
+                        color = palette.primaryAccent,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
+                        fontSize = 11.sp
                     )
                 }
-                Text(
-                    text = "NOS 5.0",
-                    color = Color.White.copy(alpha = 0.5f),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 12.sp
-                )
+            }
+
+            // Update Available Notification Banner (when newer GitHub Release exists)
+            availableUpdate?.let { upd ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(palette.primaryAccent, palette.secondaryTeal)
+                            )
+                        )
+                        .clickable { showUpdateDialog = true }
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "GITHUB UPDATE AVAILABLE • ${upd.tagName}",
+                                color = Color.White,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                            Text(
+                                text = "Tap to download the latest DroidLink release.",
+                                color = Color.White.copy(alpha = 0.92f),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Text(
+                            text = "UPDATE",
+                            color = Color.White,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
             }
 
             // Cloud Presence Card (Tap to Sign In / Switch Account)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.02f))
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.border, RoundedCornerShape(22.dp))
                     .clickable { showLoginDialog = true }
-                    .padding(20.dp)
+                    .padding(18.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -152,7 +303,7 @@ fun NothingLinkApp(context: Context) {
                     ) {
                         Text(
                             text = if (isSignedInWithEmail) "CLOUD LINK • $cloudEmail" else "CLOUD LINK • TAP TO SIGN IN",
-                            color = if (isSignedInWithEmail) Color(0xFF34D399) else Color(0xFFFACC15),
+                            color = if (isSignedInWithEmail) palette.success else palette.warning,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
@@ -160,13 +311,13 @@ fun NothingLinkApp(context: Context) {
                     }
                     Text(
                         text = "Device: ${CloudService.currentDeviceId}",
-                        color = Color.White,
+                        color = palette.textPrimary,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "Transport: ${CloudService.currentTransport} • IP: ${CloudService.currentLocalIp}",
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = palette.textMuted,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp
                     )
@@ -177,8 +328,16 @@ fun NothingLinkApp(context: Context) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(if (isHotspotOn) Color(0xFF10B981) else Color(0xFFD71921))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        Brush.linearGradient(
+                            if (isHotspotOn) {
+                                listOf(palette.success, palette.secondaryTeal)
+                            } else {
+                                listOf(palette.primaryAccent, palette.secondaryTeal)
+                            }
+                        )
+                    )
                     .clickable {
                         if (!hasShizuku) {
                             Toast.makeText(context, "Please grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
@@ -220,12 +379,12 @@ fun NothingLinkApp(context: Context) {
                             }
                         }
                     }
-                    .padding(22.dp)
+                    .padding(20.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(
                         text = "1-TAP HOTSPOT CONTROL",
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = Color.White.copy(alpha = 0.85f),
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -237,21 +396,21 @@ fun NothingLinkApp(context: Context) {
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (isHotspotOn) "Tap to turn off. Laptop can connect to phone Wi-Fi." else "Turns on mobile hotspot without touching settings.",
-                        color = Color.White.copy(alpha = 0.85f),
+                        text = if (isHotspotOn) "Tap to turn off. PC can connect directly to hotspot." else "Enables mobile hotspot remotely with zero root.",
+                        color = Color.White.copy(alpha = 0.9f),
                         fontSize = 12.sp
                     )
                 }
             }
 
-            // Permissions & Wireless ADB Card
+            // Permissions, Wireless ADB & Updates Card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(24.dp))
-                    .padding(20.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.border, RoundedCornerShape(22.dp))
+                    .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // Shizuku Row
@@ -267,26 +426,26 @@ fun NothingLinkApp(context: Context) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Shizuku Shell Access",
-                                color = Color.White,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = if (hasShizuku) "Authorized (Enables remote hotspot & adb)" else if (isShizukuRunning) "Running • Tap to grant" else "Not running (Open Shizuku app)",
-                                color = Color.White.copy(alpha = 0.5f),
+                                text = if (hasShizuku) "Authorized (Enables remote hotspot & ADB)" else if (isShizukuRunning) "Running • Tap to grant" else "Not running (Open Shizuku app)",
+                                color = palette.textMuted,
                                 fontSize = 12.sp
                             )
                         }
                         Text(
                             text = if (hasShizuku) "ACTIVE" else "GRANT",
-                            color = if (hasShizuku) Color(0xFF34D399) else Color(0xFFD71921),
+                            color = if (hasShizuku) palette.success else palette.primaryAccent,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
                     }
 
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = palette.border)
 
                     // Wireless Debugging / ADB Row
                     Row(
@@ -309,7 +468,6 @@ fun NothingLinkApp(context: Context) {
                                             wirelessAdbState = res.state
                                             Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
                                             if (!res.success && turnOn) {
-                                                // Also offer direct Wireless Debugging / Developer Options screen so user can toggle or pair easily
                                                 try {
                                                     context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                                                 } catch (_: Exception) {}
@@ -324,7 +482,7 @@ fun NothingLinkApp(context: Context) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Wireless Debugging / ADB",
-                                color = Color.White,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -336,7 +494,7 @@ fun NothingLinkApp(context: Context) {
                                     wirelessAdbState.isWifiDebuggingOn -> "Wireless Debugging ON • Ready via Wi-Fi"
                                     else -> "Tap to turn ON Wireless Debugging"
                                 },
-                                color = Color.White.copy(alpha = 0.5f),
+                                color = palette.textMuted,
                                 fontSize = 12.sp
                             )
                         }
@@ -346,14 +504,14 @@ fun NothingLinkApp(context: Context) {
                                 wirelessAdbState.isWifiDebuggingOn -> "ACTIVE"
                                 else -> "ENABLE"
                             },
-                            color = if (wirelessAdbState.isAnyWirelessReady) Color(0xFF34D399) else Color(0xFF38BDF8),
+                            color = if (wirelessAdbState.isAnyWirelessReady) palette.success else palette.primaryAccent,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
                     }
 
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    HorizontalDivider(color = palette.border)
 
                     // Accessibility Row
                     Row(
@@ -372,19 +530,66 @@ fun NothingLinkApp(context: Context) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Auto-Unlock (Pattern $savedPattern)",
-                                color = Color.White,
+                                color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = if (hasA11y) "Active • Tap to change pattern" else "Tap to enable in Accessibility Settings",
-                                color = Color.White.copy(alpha = 0.5f),
+                                color = palette.textMuted,
                                 fontSize = 12.sp
                             )
                         }
                         Text(
                             text = if (hasA11y) "ACTIVE" else "ENABLE",
-                            color = if (hasA11y) Color(0xFF34D399) else Color(0xFFD71921),
+                            color = if (hasA11y) palette.success else palette.primaryAccent,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    HorizontalDivider(color = palette.border)
+
+                    // Manual / Live GitHub Update Check Row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isCheckingUpdates) {
+                                isCheckingUpdates = true
+                                scope.launch(Dispatchers.IO) {
+                                    val info = UpdateChecker.checkLatestRelease(context, notifyOs = false)
+                                    withContext(Dispatchers.Main) {
+                                        isCheckingUpdates = false
+                                        if (info != null) {
+                                            availableUpdate = info
+                                            UpdateChecker.showUpdateNotificationIfNeeded(context, info, force = true)
+                                            showUpdateDialog = true
+                                        } else {
+                                            Toast.makeText(context, "DroidLink v$installedVersion is up to date!", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "GitHub Release Updates",
+                                color = palette.textPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = if (availableUpdate != null) "New version ${availableUpdate!!.tagName} ready" else "Installed: v$installedVersion • Tap to check GitHub",
+                                color = palette.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                        Text(
+                            text = if (isCheckingUpdates) "..." else if (availableUpdate != null) "UPDATE" else "CHECK",
+                            color = if (availableUpdate != null) palette.secondaryTeal else palette.primaryAccent,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
@@ -397,11 +602,11 @@ fun NothingLinkApp(context: Context) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.05f))
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(palette.card)
+                    .border(1.dp, palette.border, RoundedCornerShape(22.dp))
                     .clickable { awayModeBlackScreen = true }
-                    .padding(20.dp)
+                    .padding(18.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -410,28 +615,29 @@ fun NothingLinkApp(context: Context) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Away Mode (OLED Pure Black)",
-                            color = Color.White,
+                            text = "Away Mode (Black Screen)",
+                            color = palette.textPrimary,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Turns display completely black while mirroring to PC",
-                            color = Color.White.copy(alpha = 0.5f),
+                            text = "Turns display pure black while mirroring to PC",
+                            color = palette.textMuted,
                             fontSize = 12.sp
                         )
                     }
                     Text(
                         text = "BLACKOUT",
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = palette.textMuted,
                         fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
                 }
             }
         }
 
-        // Full Screen Black OLED Overlay (Away Mode)
+        // Full Screen Black Overlay (Away Mode)
         if (awayModeBlackScreen) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -442,7 +648,7 @@ fun NothingLinkApp(context: Context) {
             ) {
                 Text(
                     text = "AWAY MODE ACTIVE • TAP ANYWHERE TO WAKE",
-                    color = Color.White.copy(alpha = 0.2f),
+                    color = Color.White.copy(alpha = 0.25f),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 11.sp
                 )
@@ -450,7 +656,43 @@ fun NothingLinkApp(context: Context) {
         }
     }
 
-    // Cloud Sign-In Dialog
+    // Update Available Dialog
+    if (showUpdateDialog && availableUpdate != null) {
+        val upd = availableUpdate!!
+        AlertDialog(
+            onDismissRequest = { showUpdateDialog = false },
+            containerColor = palette.card,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textPrimary,
+            title = {
+                Text("DroidLink Update (${upd.tagName})", fontFamily = FontFamily.Monospace, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    "A new release (${upd.title}) is available on GitHub.\n\nInstalled: v$installedVersion\nLatest: ${upd.tagName}\n\nTap Download to get the latest Android APK.",
+                    fontSize = 13.sp,
+                    color = palette.textMuted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showUpdateDialog = false
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(upd.downloadUrl)))
+                    } catch (_: Exception) {}
+                }) {
+                    Text("DOWNLOAD APK", color = palette.primaryAccent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUpdateDialog = false }) {
+                    Text("LATER", color = palette.textMuted)
+                }
+            }
+        )
+    }
+
+    // Cloud Sign-In Dialog (Preserves exact FirebaseAuth behavior)
     if (showLoginDialog) {
         var emailInput by remember { mutableStateOf(if (isSignedInWithEmail) cloudEmail else "nihalhrishikesh@gmail.com") }
         var passInput by remember { mutableStateOf("") }
@@ -458,16 +700,16 @@ fun NothingLinkApp(context: Context) {
 
         AlertDialog(
             onDismissRequest = { showLoginDialog = false },
-            containerColor = Color(0xFF141418),
-            titleContentColor = Color.White,
-            textContentColor = Color.White,
-            title = { Text("Firebase Cloud Sign-In", fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
+            containerColor = palette.card,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textPrimary,
+            title = { Text("Cloud Remote Sign-In", fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         "Sign in with the same account used on your PC Web Dashboard for 5G cross-network sync.",
                         fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.7f)
+                        color = palette.textMuted
                     )
                     OutlinedTextField(
                         value = emailInput,
@@ -475,8 +717,9 @@ fun NothingLinkApp(context: Context) {
                         label = { Text("Email") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                            focusedBorderColor = palette.primaryAccent
                         )
                     )
                     OutlinedTextField(
@@ -486,12 +729,13 @@ fun NothingLinkApp(context: Context) {
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                            focusedBorderColor = palette.primaryAccent
                         )
                     )
                     if (authStatus.isNotEmpty()) {
-                        Text(authStatus, color = Color(0xFFD71921), fontSize = 12.sp)
+                        Text(authStatus, color = palette.danger, fontSize = 12.sp)
                     }
                 }
             },
@@ -513,12 +757,12 @@ fun NothingLinkApp(context: Context) {
                             authStatus = err.message ?: "Sign in failed."
                         }
                 }) {
-                    Text("SIGN IN", color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
+                    Text("SIGN IN", color = palette.success, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showLoginDialog = false }) {
-                    Text("CANCEL", color = Color.White.copy(alpha = 0.6f))
+                    Text("CANCEL", color = palette.textMuted)
                 }
             }
         )
@@ -529,9 +773,9 @@ fun NothingLinkApp(context: Context) {
         var patInput by remember { mutableStateOf(savedPattern) }
         AlertDialog(
             onDismissRequest = { showPatternDialog = false },
-            containerColor = Color(0xFF141418),
-            titleContentColor = Color.White,
-            textContentColor = Color.White,
+            containerColor = palette.card,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textPrimary,
             title = { Text("Set Auto-Unlock Pattern", fontFamily = FontFamily.Monospace, fontSize = 16.sp) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -539,7 +783,7 @@ fun NothingLinkApp(context: Context) {
                         "Enter 3x3 grid digits (1-9):\n1 2 3\n4 5 6\n7 8 9",
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
-                        color = Color.White.copy(alpha = 0.7f)
+                        color = palette.textMuted
                     )
                     OutlinedTextField(
                         value = patInput,
@@ -548,8 +792,9 @@ fun NothingLinkApp(context: Context) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                            focusedBorderColor = palette.primaryAccent
                         )
                     )
                 }
@@ -561,12 +806,12 @@ fun NothingLinkApp(context: Context) {
                     Toast.makeText(context, "Pattern updated: $savedPattern", Toast.LENGTH_SHORT).show()
                     showPatternDialog = false
                 }) {
-                    Text("SAVE", color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
+                    Text("SAVE", color = palette.success, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPatternDialog = false }) {
-                    Text("CLOSE", color = Color.White.copy(alpha = 0.6f))
+                    Text("CLOSE", color = palette.textMuted)
                 }
             }
         )

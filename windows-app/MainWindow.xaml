@@ -1,18 +1,33 @@
 ﻿<Window x:Class="NothingLink.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="NOTHING LINK // CONTROL HUB"
+        Title="DROIDLINK // CONTROL HUB"
         Icon="app.ico"
-        Height="790" Width="880"
-        MinHeight="700" MinWidth="800"
+        Height="820" Width="900"
+        MinHeight="720" MinWidth="820"
         WindowStartupLocation="CenterScreen"
-        Background="#0C0C0E"
-        Foreground="#FFFFFF"
+        Background="{DynamicResource BrushBg}"
+        Foreground="{DynamicResource BrushText}"
         FontFamily="Segoe UI, Consolas, sans-serif">
 
     <Window.Resources>
-        <Style x:Key="NothingRedButton" TargetType="Button">
-            <Setter Property="Background" Value="#D71921"/>
+        <SolidColorBrush x:Key="BrushBg" Color="#0B1117"/>
+        <SolidColorBrush x:Key="BrushCard" Color="#131C26"/>
+        <SolidColorBrush x:Key="BrushSubCard" Color="#182330"/>
+        <SolidColorBrush x:Key="BrushConsole" Color="#080D12"/>
+        <SolidColorBrush x:Key="BrushBorder" Color="#233242"/>
+        <SolidColorBrush x:Key="BrushInputBg" Color="#182330"/>
+        <SolidColorBrush x:Key="BrushInputBorder" Color="#2E4156"/>
+        <SolidColorBrush x:Key="BrushText" Color="#F1F5F9"/>
+        <SolidColorBrush x:Key="BrushMuted" Color="#94A3B8"/>
+        <SolidColorBrush x:Key="BrushConsoleText" Color="#CBD5E1"/>
+        <SolidColorBrush x:Key="BrushAccent" Color="#0EA5E9"/>
+        <SolidColorBrush x:Key="BrushAccentHover" Color="#38BDF8"/>
+        <SolidColorBrush x:Key="BrushTeal" Color="#0D9488"/>
+        <SolidColorBrush x:Key="BrushBtnHover" Color="#1E2C3B"/>
+
+        <Style x:Key="PrimaryCyanButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="13"/>
@@ -22,15 +37,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="12">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#EA222B"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource BrushAccentHover}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#B2141A"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource BrushTeal}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -38,28 +53,25 @@
             </Setter>
         </Style>
 
-        <Style x:Key="FrostedDarkButton" TargetType="Button">
-            <Setter Property="Background" Value="#18181C"/>
-            <Setter Property="Foreground" Value="#EDEDED"/>
+        <Style x:Key="AdaptiveButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource BrushSubCard}"/>
+            <Setter Property="Foreground" Value="{DynamicResource BrushText}"/>
             <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="12,10"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#2A2A32"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushBorder}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#24242C"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="#444455"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#121215"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource BrushBtnHover}"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -74,31 +86,54 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
         <!-- 1. Header -->
-        <Grid Grid.Row="0" Margin="0,0,0,14">
+        <Grid Grid.Row="0" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0">
-                <TextBlock Text="NOTHING LINK" FontSize="22" FontWeight="Bold" FontFamily="Consolas" Foreground="#FFFFFF"/>
-                <TextBlock Text="Ultra-Low Latency 120 FPS Mirroring &amp; Remote Control • NOS 5.0" FontSize="11" Foreground="#777785" Margin="0,2,0,0"/>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" Margin="0,0,12,0">
+                    <Image Source="logo.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="DROIDLINK" FontSize="21" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushText}"/>
+                    <TextBlock Text="Universal 120 FPS Android Mirroring &amp; Remote Hub" FontSize="11" Foreground="{DynamicResource BrushMuted}" Margin="0,2,0,0"/>
+                </StackPanel>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Setup Wizard" Style="{StaticResource FrostedDarkButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnOpenSetupWizard_Click"/>
-                <Border Background="#16161B" BorderBrush="#25252E" BorderThickness="1" CornerRadius="8" Padding="10,5">
-                    <TextBlock Text="v3.0.0 PRO" FontSize="11" FontFamily="Consolas" Foreground="#9999AA" FontWeight="SemiBold"/>
+                <Button x:Name="BtnThemeToggle" Content="Light / Dark" Style="{StaticResource AdaptiveButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnThemeToggle_Click"/>
+                <Button x:Name="BtnCheckUpdates" Content="Check Updates" Style="{StaticResource AdaptiveButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnCheckUpdates_Click"/>
+                <Button Content="Setup Wizard" Style="{StaticResource AdaptiveButton}" Padding="10,5" FontSize="11" Margin="0,0,8,0" Click="BtnOpenSetupWizard_Click"/>
+                <Border Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="8" Padding="10,5">
+                    <TextBlock Text="v4.0.0" FontSize="11" FontFamily="Consolas" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
                 </Border>
             </StackPanel>
         </Grid>
 
+        <!-- 1B. GitHub Update Notification Banner (Hidden unless newer release found) -->
+        <Border x:Name="UpdateBanner" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource BrushAccent}" CornerRadius="12" Padding="14,10" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtUpdateHeadline" Text="New DroidLink Update Available on GitHub!" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF"/>
+                    <TextBlock x:Name="TxtUpdateDetails" Text="A newer release is ready to install." FontSize="11" Foreground="#E0F2FE" Margin="0,1,0,0"/>
+                </StackPanel>
+                <Button x:Name="BtnInstallUpdate" Grid.Column="1" Content="Download &amp; Update" Background="#FFFFFF" Foreground="#0F172A" FontWeight="Bold" FontSize="11.5" Padding="14,7" BorderThickness="0" Cursor="Hand" Click="BtnInstallUpdate_Click"/>
+            </Grid>
+        </Border>
+
         <!-- 2. Device Status Card -->
-        <Border Grid.Row="1" Background="#121216" BorderBrush="#22222A" BorderThickness="1" CornerRadius="16" Padding="16,12" Margin="0,0,0,14">
+        <Border Grid.Row="2" Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="16" Padding="16,12" Margin="0,0,0,14">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -115,11 +150,11 @@
                     <Ellipse x:Name="StatusDot" Grid.Column="0" Width="12" Height="12" Fill="#EAB308" Margin="0,0,14,0" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="StatusTitle" Text="Scanning for Nothing Phone..." FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-                        <TextBlock x:Name="StatusDetails" Text="Checking USB cable and Wi-Fi hotspot gateways..." FontSize="11" Foreground="#888898" Margin="0,2,0,0"/>
+                        <TextBlock x:Name="StatusTitle" Text="Scanning for Android phone..." FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource BrushText}"/>
+                        <TextBlock x:Name="StatusDetails" Text="Checking USB cable and Wi-Fi hotspot gateways..." FontSize="11" Foreground="{DynamicResource BrushMuted}" Margin="0,2,0,0"/>
                     </StackPanel>
 
-                    <Button Grid.Column="2" Content="Scan Now" Style="{StaticResource FrostedDarkButton}" Padding="12,6" FontSize="11" Click="BtnScan_Click"/>
+                    <Button Grid.Column="2" Content="Scan Now" Style="{StaticResource AdaptiveButton}" Padding="12,6" FontSize="11" Click="BtnScan_Click"/>
                 </Grid>
 
                 <!-- Quick Manual Wireless Connect & TLS Pair -->
@@ -133,19 +168,19 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="IP:Port" FontSize="11" Foreground="#777785" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBox x:Name="TxtQuickIp" Grid.Column="1" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
-                    <Button Grid.Column="2" Content="Connect" Style="{StaticResource FrostedDarkButton}" Padding="10,4" Margin="8,0,0,0" FontSize="11" Click="BtnQuickConnect_Click"/>
-                    <TextBlock Grid.Column="3" Text="Pair Code" FontSize="11" Foreground="#777785" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                    <TextBox x:Name="TxtPairCode" Grid.Column="4" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
-                    <Button Grid.Column="5" Content="Pair" Style="{StaticResource FrostedDarkButton}" Padding="10,4" Margin="6,0,0,0" FontSize="11" Click="BtnPairDevice_Click"/>
-                    <TextBlock x:Name="TxtHotspotHint" Grid.Column="6" Text="" FontSize="10" Foreground="#38BDF8" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="0" Text="IP:Port" FontSize="11" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBox x:Name="TxtQuickIp" Grid.Column="1" Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource BrushText}" BorderBrush="{DynamicResource BrushInputBorder}" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                    <Button Grid.Column="2" Content="Connect" Style="{StaticResource AdaptiveButton}" Padding="10,4" Margin="8,0,0,0" FontSize="11" Click="BtnQuickConnect_Click"/>
+                    <TextBlock Grid.Column="3" Text="Pair Code" FontSize="11" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <TextBox x:Name="TxtPairCode" Grid.Column="4" Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource BrushText}" BorderBrush="{DynamicResource BrushInputBorder}" Padding="6,4" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                    <Button Grid.Column="5" Content="Pair" Style="{StaticResource AdaptiveButton}" Padding="10,4" Margin="6,0,0,0" FontSize="11" Click="BtnPairDevice_Click"/>
+                    <TextBlock x:Name="TxtHotspotHint" Grid.Column="6" Text="" FontSize="10" Foreground="{DynamicResource BrushAccent}" VerticalAlignment="Center" Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
                 </Grid>
             </Grid>
         </Border>
 
         <!-- 3. Primary Action Buttons -->
-        <Grid Grid.Row="2" Margin="0,0,0,14">
+        <Grid Grid.Row="3" Margin="0,0,0,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.8*"/>
                 <ColumnDefinition Width="1.1*"/>
@@ -153,37 +188,37 @@
                 <ColumnDefinition Width="1.0*"/>
             </Grid.ColumnDefinitions>
 
-            <Button Grid.Column="0" Style="{StaticResource NothingRedButton}" Margin="0,0,8,0" Click="BtnMirrorScreenOff_Click">
+            <Button Grid.Column="0" Style="{StaticResource PrimaryCyanButton}" Margin="0,0,8,0" Click="BtnMirrorScreenOff_Click">
                 <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
                     <TextBlock Text="MIRROR (SCREEN OFF)" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center"/>
-                    <TextBlock Text="120 FPS • Auto-Unlock • Black Screen" FontSize="10" Opacity="0.88" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    <TextBlock Text="120 FPS • Auto-Unlock • Black Screen" FontSize="10" Opacity="0.92" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="1" Style="{StaticResource FrostedDarkButton}" Margin="0,0,8,0" Click="BtnMirrorScreenOn_Click">
+            <Button Grid.Column="1" Style="{StaticResource AdaptiveButton}" Margin="0,0,8,0" Click="BtnMirrorScreenOn_Click">
                 <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
                     <TextBlock Text="MIRROR (ON)" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Screen Visible" FontSize="10" Foreground="#888898" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    <TextBlock Text="Screen Visible" FontSize="10" Foreground="{DynamicResource BrushMuted}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="2" Style="{StaticResource FrostedDarkButton}" Margin="0,0,8,0" Click="BtnToggleHotspot_Click">
+            <Button Grid.Column="2" Style="{StaticResource AdaptiveButton}" Margin="0,0,8,0" Click="BtnToggleHotspot_Click">
                 <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
                     <TextBlock Text="HOTSPOT" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Toggle Phone Hotspot" FontSize="10" Foreground="#888898" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    <TextBlock Text="Toggle Phone Hotspot" FontSize="10" Foreground="{DynamicResource BrushMuted}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                 </StackPanel>
             </Button>
 
-            <Button Grid.Column="3" Style="{StaticResource FrostedDarkButton}" Click="BtnUnlockNow_Click">
+            <Button Grid.Column="3" Style="{StaticResource AdaptiveButton}" Click="BtnUnlockNow_Click">
                 <StackPanel Orientation="Vertical" HorizontalAlignment="Center">
                     <TextBlock Text="UNLOCK" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Unlock Phone" FontSize="10" Foreground="#888898" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                    <TextBlock Text="Unlock Phone" FontSize="10" Foreground="{DynamicResource BrushMuted}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                 </StackPanel>
             </Button>
         </Grid>
 
         <!-- 4. Settings & Quick Tools Card -->
-        <Border Grid.Row="3" Background="#121216" BorderBrush="#22222A" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,14">
+        <Border Grid.Row="4" Background="{DynamicResource BrushCard}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,0,0,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.15*"/>
@@ -193,13 +228,13 @@
 
                 <!-- Left: Auto-Unlock & Display Configuration -->
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="LOCK SCREEN AUTO-UNLOCK" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="#9999AA" Margin="0,0,0,8"/>
+                    <TextBlock Text="LOCK SCREEN AUTO-UNLOCK" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushMuted}" Margin="0,0,0,8"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <RadioButton x:Name="RbPattern" Content="Pattern" Foreground="#FFFFFF" IsChecked="True" Margin="0,0,12,0" Checked="LockType_Changed"/>
-                        <RadioButton x:Name="RbPin" Content="PIN" Foreground="#FFFFFF" Margin="0,0,12,0" Checked="LockType_Changed"/>
-                        <RadioButton x:Name="RbPassword" Content="Password" Foreground="#FFFFFF" Margin="0,0,12,0" Checked="LockType_Changed"/>
-                        <RadioButton x:Name="RbNone" Content="Swipe/None" Foreground="#FFFFFF" Checked="LockType_Changed"/>
+                        <RadioButton x:Name="RbPattern" Content="Pattern" Foreground="{DynamicResource BrushText}" IsChecked="True" Margin="0,0,12,0" Checked="LockType_Changed"/>
+                        <RadioButton x:Name="RbPin" Content="PIN" Foreground="{DynamicResource BrushText}" Margin="0,0,12,0" Checked="LockType_Changed"/>
+                        <RadioButton x:Name="RbPassword" Content="Password" Foreground="{DynamicResource BrushText}" Margin="0,0,12,0" Checked="LockType_Changed"/>
+                        <RadioButton x:Name="RbNone" Content="Swipe/None" Foreground="{DynamicResource BrushText}" Checked="LockType_Changed"/>
                     </StackPanel>
 
                     <Grid Margin="0,0,0,6">
@@ -207,13 +242,13 @@
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="TxtLockCode" Grid.Column="0" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="8,5" FontSize="12" FontFamily="Consolas" VerticalContentAlignment="Center"/>
-                        <Button Grid.Column="1" Content="Save All" Style="{StaticResource FrostedDarkButton}" Padding="14,5" Margin="8,0,0,0" FontSize="11" Click="BtnSaveSettings_Click"/>
+                        <TextBox x:Name="TxtLockCode" Grid.Column="0" Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource BrushText}" BorderBrush="{DynamicResource BrushInputBorder}" Padding="8,5" FontSize="12" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="Save All" Style="{StaticResource AdaptiveButton}" Padding="14,5" Margin="8,0,0,0" FontSize="11" Click="BtnSaveSettings_Click"/>
                     </Grid>
-                    <TextBlock x:Name="TxtLockHint" Text="Pattern sequence 1-9 (e.g. 159873). Grid: 123 top, 456 mid, 789 btm." FontSize="10" Foreground="#666675" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="TxtLockHint" Text="Pattern sequence 1-9 (e.g. 159873). Grid: 123 top, 456 mid, 789 btm." FontSize="10" Foreground="{DynamicResource BrushMuted}" Margin="0,0,0,10"/>
 
                     <!-- Stream & Network -->
-                    <TextBlock Text="STREAM &amp; NETWORK SETTINGS" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="#9999AA" Margin="0,0,0,6"/>
+                    <TextBlock Text="STREAM &amp; NETWORK SETTINGS" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushMuted}" Margin="0,0,0,6"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -223,52 +258,52 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="FPS:" FontSize="11" Foreground="#888898" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <ComboBox x:Name="CmbFps" Grid.Column="1" FontSize="11" Padding="4,2" Foreground="#111115" VerticalContentAlignment="Center">
-                            <ComboBoxItem Content="120" Foreground="#111115" IsSelected="True"/>
-                            <ComboBoxItem Content="60" Foreground="#111115"/>
+                        <TextBlock Grid.Column="0" Text="FPS:" FontSize="11" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <ComboBox x:Name="CmbFps" Grid.Column="1" FontSize="11" Padding="4,2" Foreground="#111827" VerticalContentAlignment="Center">
+                            <ComboBoxItem Content="120" Foreground="#111827" IsSelected="True"/>
+                            <ComboBoxItem Content="60" Foreground="#111827"/>
                         </ComboBox>
-                        <TextBlock Grid.Column="2" Text="Codec:" FontSize="11" Foreground="#888898" VerticalAlignment="Center" Margin="10,0,6,0"/>
-                        <ComboBox x:Name="CmbCodec" Grid.Column="3" FontSize="11" Padding="4,2" Foreground="#111115" VerticalContentAlignment="Center">
-                            <ComboBoxItem Content="h265" Foreground="#111115" IsSelected="True"/>
-                            <ComboBoxItem Content="h264" Foreground="#111115"/>
+                        <TextBlock Grid.Column="2" Text="Codec:" FontSize="11" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                        <ComboBox x:Name="CmbCodec" Grid.Column="3" FontSize="11" Padding="4,2" Foreground="#111827" VerticalContentAlignment="Center">
+                            <ComboBoxItem Content="h265" Foreground="#111827" IsSelected="True"/>
+                            <ComboBoxItem Content="h264" Foreground="#111827"/>
                         </ComboBox>
-                        <TextBlock Grid.Column="4" Text="IP:" FontSize="11" Foreground="#888898" VerticalAlignment="Center" Margin="10,0,6,0"/>
-                        <TextBox x:Name="TxtSavedIp" Grid.Column="5" Background="#18181F" Foreground="#FFFFFF" BorderBrush="#2F2F3D" Padding="6,3" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                        <TextBlock Grid.Column="4" Text="IP:" FontSize="11" Foreground="{DynamicResource BrushMuted}" VerticalAlignment="Center" Margin="10,0,6,0"/>
+                        <TextBox x:Name="TxtSavedIp" Grid.Column="5" Background="{DynamicResource BrushInputBg}" Foreground="{DynamicResource BrushText}" BorderBrush="{DynamicResource BrushInputBorder}" Padding="6,3" FontSize="11" FontFamily="Consolas" VerticalContentAlignment="Center"/>
                     </Grid>
                 </StackPanel>
 
                 <!-- Divider -->
-                <Rectangle Grid.Column="1" Width="1" Fill="#22222A" Margin="16,0"/>
+                <Rectangle Grid.Column="1" Width="1" Fill="{DynamicResource BrushBorder}" Margin="16,0"/>
 
                 <!-- Right: Quick Phone Utilities -->
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="DEVICE UTILITIES &amp; SETUP" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="#9999AA" Margin="0,0,0,8"/>
+                    <TextBlock Text="DEVICE UTILITIES &amp; SETUP" FontSize="11" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushMuted}" Margin="0,0,0,8"/>
 
                     <Grid Margin="0,0,0,8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Grid.Column="0" Content="1-Click Phone Setup" Style="{StaticResource FrostedDarkButton}" Margin="0,0,5,0" Padding="8,9" FontSize="11" Click="BtnSetupDevice_Click"/>
-                        <Button Grid.Column="1" Content="Start Shizuku" Style="{StaticResource FrostedDarkButton}" Margin="5,0,0,0" Padding="8,9" FontSize="11" Click="BtnStartShizuku_Click"/>
+                        <Button Grid.Column="0" Content="1-Click Phone Setup" Style="{StaticResource AdaptiveButton}" Margin="0,0,5,0" Padding="8,9" FontSize="11" Click="BtnSetupDevice_Click"/>
+                        <Button Grid.Column="1" Content="Start Shizuku" Style="{StaticResource AdaptiveButton}" Margin="5,0,0,0" Padding="8,9" FontSize="11" Click="BtnStartShizuku_Click"/>
                     </Grid>
 
-                    <Button Content="Open Cloud Web Dashboard (5G + Local)" Style="{StaticResource FrostedDarkButton}" Padding="8,9" FontSize="11" Margin="0,0,0,8" Click="BtnOpenDashboard_Click"/>
-                    <Button Content="Download / Repair ADB &amp; Companion APK" Style="{StaticResource FrostedDarkButton}" Padding="8,8" FontSize="11" Click="BtnDownloadDeps_Click"/>
+                    <Button Content="Open Cloud Web Dashboard (5G + Local)" Style="{StaticResource AdaptiveButton}" Padding="8,9" FontSize="11" Margin="0,0,0,8" Click="BtnOpenDashboard_Click"/>
+                    <Button Content="Download / Repair ADB &amp; Companion APK" Style="{StaticResource AdaptiveButton}" Padding="8,8" FontSize="11" Click="BtnDownloadDeps_Click"/>
                 </StackPanel>
             </Grid>
         </Border>
 
         <!-- 5. Console / Terminal Output -->
-        <Border Grid.Row="4" Background="#0A0A0C" BorderBrush="#1C1C24" BorderThickness="1" CornerRadius="12" Padding="12">
+        <Border Grid.Row="5" Background="{DynamicResource BrushConsole}" BorderBrush="{DynamicResource BrushBorder}" BorderThickness="1" CornerRadius="12" Padding="12">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
-                    <TextBlock Text="ACTIVITY CONSOLE" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Foreground="#666675"/>
-                    <Button Content="Clear" HorizontalAlignment="Right" Background="Transparent" Foreground="#666675" BorderThickness="0" Cursor="Hand" FontSize="10" Click="BtnClearLog_Click"/>
+                    <TextBlock Text="ACTIVITY CONSOLE" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Foreground="{DynamicResource BrushMuted}"/>
+                    <Button Content="Clear" HorizontalAlignment="Right" Background="Transparent" Foreground="{DynamicResource BrushMuted}" BorderThickness="0" Cursor="Hand" FontSize="10" Click="BtnClearLog_Click"/>
                 </Grid>
                 <ScrollViewer x:Name="LogScroller" VerticalScrollBarVisibility="Auto">
-                    <TextBox x:Name="TxtLog" Background="Transparent" Foreground="#A0A0B0" BorderThickness="0" FontFamily="Consolas" FontSize="11" IsReadOnly="True" TextWrapping="Wrap"/>
+                    <TextBox x:Name="TxtLog" Background="Transparent" Foreground="{DynamicResource BrushConsoleText}" BorderThickness="0" FontFamily="Consolas" FontSize="11" IsReadOnly="True" TextWrapping="Wrap"/>
                 </ScrollViewer>
             </DockPanel>
         </Border>

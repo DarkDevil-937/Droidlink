@@ -4,12 +4,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Obsidian dark backdrop -->
     <path
-        android:fillColor="#0B0B0F"
+        android:fillColor="#0F172A"
         android:pathData="M0,0h108v108h-108z" />
-    <!-- Subtle Nothing dot-matrix accent dots in safe grid -->
-    <path
-        android:fillColor="#18FFFFFF"
-        android:pathData="M34,26a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M44,26a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M54,26a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M64,26a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M74,26a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M34,82a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M44,82a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M54,82a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M64,82a1,1 0 1,0 2,0a1,1 0 1,0 -2,0 M74,82a1,1 0 1,0 2,0a1,1 0 1,0 -2,0" />
 </vector>

@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Nothing Link // Master Hub</title>
+  <title>DroidLink // Universal Hub</title>
   <link rel="stylesheet" href="style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 </head>
-<body class="nothing-theme">
+<body class="droidlink-theme">
   <div class="dot-grid-overlay"></div>
 
   <!-- Header -->
   <header class="header-pill">
     <div class="brand">
       <span class="glyph-dot"></span>
-      <span class="brand-title">NOTHING CONNECT <span class="tag">NOS 5.0</span></span>
+      <span class="brand-title">DROIDLINK <span class="tag">ANDROID &lt;-&gt; PC</span></span>
     </div>
     <div class="header-right">
+      <button class="theme-toggle-btn" id="themeToggleBtn" type="button">Theme</button>
       <div class="user-pill" id="userPill" style="display:none;">
         <span class="user-icon">☁️</span>
         <span class="user-email" id="userEmailText">nihalhrishikesh@gmail.com</span>
@@ -36,10 +37,10 @@
     <!-- Firebase Auth Card (Shows only if logged out) -->
     <div class="card auth-card" id="authCard" style="display:none;">
       <div class="card-header">
-        <div class="indicator-bar red"></div>
+        <div class="indicator-bar accent"></div>
         <div class="header-text-group">
           <h3 class="card-title small">SIGN IN TO FIREBASE CLOUD</h3>
-          <span class="device-sub">Required for Different Network & 5G Remote Control</span>
+          <span class="device-sub">Required for Different Network &amp; 5G Remote Control</span>
         </div>
       </div>
       <form id="loginForm" class="auth-form">
@@ -61,8 +62,8 @@
       <div class="card-header">
         <div class="indicator-bar" id="deviceIndicator"></div>
         <div class="header-text-group">
-          <h2 class="card-title" id="deviceTitle">NOTHING PHONE (2A) PLUS</h2>
-          <span class="device-sub" id="deviceSub">Dual Engine: 5G Cloud Mesh & 2ms Direct Hotspot</span>
+          <h2 class="card-title" id="deviceTitle">ANDROID DEVICE</h2>
+          <span class="device-sub" id="deviceSub">Dual Engine: 5G Cloud Mesh &amp; 2ms Direct Hotspot</span>
         </div>
         <span class="status-badge offline" id="statusBadge">SEARCHING</span>
       </div>
@@ -75,7 +76,7 @@
         </div>
         <div class="spec-item">
           <span class="spec-label">AUTO-UNLOCK</span>
-          <span class="spec-val highlight">Pattern 159873 (Armed)</span>
+          <span class="spec-val highlight">Pattern / PIN Armed</span>
         </div>
         <div class="spec-item">
           <span class="spec-label">DISPLAY MODE</span>
@@ -89,7 +90,6 @@
 
       <!-- Main Action Buttons -->
       <div class="action-grid">
-        <!-- 1. Turn On Hotspot -->
         <button class="btn action-btn primary" id="btnHotspot">
           <div class="btn-icon">📡</div>
           <div class="btn-content">
@@ -98,16 +98,14 @@
           </div>
         </button>
 
-        <!-- 2. Mirror Screen (Screen OFF) -->
         <button class="btn action-btn secondary" id="btnMirrorOff">
           <div class="btn-icon">⚡</div>
           <div class="btn-content">
             <span class="btn-title">MIRROR SCREEN (SCREEN OFF)</span>
-            <span class="btn-desc">Physical screen stays dark & off • Auto-unlocks 159873</span>
+            <span class="btn-desc">Physical screen stays dark &amp; off • Auto-unlocks device</span>
           </div>
         </button>
 
-        <!-- 3. Mirror Screen (Screen ON) -->
         <button class="btn action-btn outline" id="btnMirrorOn">
           <div class="btn-icon">👁️</div>
           <div class="btn-content">
@@ -116,12 +114,11 @@
           </div>
         </button>
 
-        <!-- 4. Auto-Unlock -->
         <button class="btn action-btn outline" id="btnUnlock">
           <div class="btn-icon">🔓</div>
           <div class="btn-content">
-            <span class="btn-title">UNLOCK PHONE (159873)</span>
-            <span class="btn-desc">Wake screen + dismiss bouncer + stroke pattern</span>
+            <span class="btn-title">UNLOCK PHONE</span>
+            <span class="btn-desc">Wake screen + dismiss bouncer + enter unlock code</span>
           </div>
         </button>
       </div>
@@ -135,26 +132,26 @@
     <!-- Dual Mode Guide Card -->
     <div class="card info-card" id="infoCard">
       <div class="card-header">
-        <div class="indicator-bar red"></div>
+        <div class="indicator-bar accent"></div>
         <h3 class="card-title small">HOW DUAL NETWORK MODE WORKS</h3>
       </div>
       <div class="connection-steps">
         <div class="step-item">
           <span class="step-num">1</span>
           <div class="step-text">
-            <strong>Different Network / 5G Remote Control</strong>: Click <em>TURN ON PHONE HOTSPOT</em> or <em>MIRROR SCREEN</em>. The PC instantly connects via Firebase Cloud WebRTC P2P tunnel to control your phone across different networks!
+            <strong>Different Network / 5G Remote Control</strong>: Click <em>TURN ON PHONE HOTSPOT</em> or <em>MIRROR SCREEN</em>. Your PC connects via Firebase Cloud WebRTC P2P tunnel to control any Android 12–16 device remotely.
           </div>
         </div>
         <div class="step-item">
           <span class="step-num">2</span>
           <div class="step-text">
-            <strong>Connected to Hotspot Mode (2ms Speed)</strong>: Once Hotspot is on, connect your PC's Wi-Fi to your phone's hotspot. Latency drops to 2ms cable-like speed with 120 FPS LTPO hardware streaming!
+            <strong>Connected to Hotspot Mode (2ms Speed)</strong>: Connect your PC's Wi-Fi to your phone's hotspot for direct ultra-low latency hardware H.265 mirroring at up to 120 FPS.
           </div>
         </div>
         <div class="step-item">
           <span class="step-num">3</span>
           <div class="step-text">
-            <strong>Physical Screen Remains OFF</strong>: During mirroring, your physical phone screen stays completely dark and cool while automatically waking and stroking your pattern (<em>159873</em>).
+            <strong>Physical Screen Remains OFF</strong>: During mirroring, your phone display stays off and cool while automatically unlocking and syncing clipboard + navigation.
           </div>
         </div>
       </div>
@@ -167,6 +164,22 @@
 
   </main>
 
+  <script>
+    (function () {
+      var btn = document.getElementById('themeToggleBtn');
+      var body = document.body;
+      function setMode(light) {
+        body.classList.toggle('light-theme', light);
+        body.classList.toggle('dark-theme', !light);
+        btn.textContent = light ? 'Dark Mode' : 'Light Mode';
+      }
+      var prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      setMode(prefersLight);
+      btn.addEventListener('click', function () {
+        setMode(!body.classList.contains('light-theme'));
+      });
+    })();
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

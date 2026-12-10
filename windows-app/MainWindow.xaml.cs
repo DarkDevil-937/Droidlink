@@ -13,6 +13,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Win32;
+using WinForms = System.Windows.Forms;
+using Drawing = System.Drawing;
 
 namespace NothingLink
 {
@@ -38,20 +41,31 @@ namespace NothingLink
         private Process _serverProcess = null;
         private DispatcherTimer _pollTimer;
 
+        private bool _isLightTheme = false;
+        private WinForms.NotifyIcon _trayIcon = null;
+        private string _latestUpdateTag = "";
+        private string _latestUpdateTitle = "";
+        private string _latestUpdatePageUrl = "";
+        private string _latestUpdateExeUrl = "";
+
+        private const string CURRENT_APP_VERSION = "4.0.0";
+        private const string LATEST_RELEASE_API = "https://api.github.com/repos/Hrishikeshnihal/DroidLink/releases/latest";
+        private const string RELEASES_PAGE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest";
         private const string SCRCPY_ZIP_URL = "https://github.com/Genymobile/scrcpy/releases/download/v3.3.4/scrcpy-win64-v3.3.4.zip";
-        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/Nothing-Link/releases/download/v3.0.0-PRO/nothing-connect-companion.apk";
+        private const string APK_RELEASE_URL = "https://github.com/Hrishikeshnihal/DroidLink/releases/latest/download/droidlink-companion.apk";
 
         public MainWindow()
         {
             InitializeComponent();
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072;
+            ConfigureSecurityProtocol();
             Environment.SetEnvironmentVariable("ADB_MDNS_OPENSCREEN", "1");
 
+            ApplyTheme(IsWindowsLightTheme());
             ResolvePaths();
             EnsureDefaultSettingsIni();
             LoadSettings();
 
-            Log("Nothing Link Desktop Control Hub initialized.");
+            Log("DroidLink Desktop Control Hub v" + CURRENT_APP_VERSION + " initialized.");
             Log("Workspace: " + _rootDir);
 
             if (!File.Exists(_adbPath) || !File.Exists(_scrcpyPath))
@@ -68,14 +82,27 @@ namespace NothingLink
             Closing += MainWindow_Closing;
         }
 
+        private void ConfigureSecurityProtocol()
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)3072 | (SecurityProtocolType)12288;
+            }
+            catch
+            {
+                try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; } catch { }
+            }
+        }
+
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            var updateTask = CheckForGitHubUpdatesAsync(false);
             if (!File.Exists(_adbPath) || !File.Exists(_scrcpyPath))
             {
                 var r = MessageBox.Show(
                     "Portable Scrcpy & ADB engine was not found in:\n" + Path.Combine(_rootDir, "bin", "scrcpy") +
-                    "\n\nWould you like Nothing Link to download it automatically now (~16 MB)?",
-                    "Nothing Link // First Run",
+                    "\n\nWould you like DroidLink to download it automatically now (~16 MB)?",
+                    "DroidLink // First Run",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
                 if (r == MessageBoxResult.Yes)
@@ -84,6 +111,7 @@ namespace NothingLink
                 }
             }
             await ScanDeviceAsync(true);
+            await updateTask;
         }
 
         private void MainWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -96,6 +124,80 @@ namespace NothingLink
                 }
             }
             catch { }
+
+            try
+            {
+                if (_trayIcon != null)
+                {
+                    _trayIcon.Visible = false;
+                    _trayIcon.Dispose();
+                    _trayIcon = null;
+                }
+            }
+            catch { }
+        }
+
+        private bool IsWindowsLightTheme()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue("AppsUseLightTheme");
+                        if (val != null) return Convert.ToInt32(val) == 1;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private void ApplyTheme(bool isLight)
+        {
+            _isLightTheme = isLight;
+            if (isLight)
+            {
+                Resources["BrushBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F3F6FA"));
+                Resources["BrushCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#FFFFFF"));
+                Resources["BrushSubCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#EBF1F6"));
+                Resources["BrushConsole"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
+                Resources["BrushBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+                Resources["BrushInputBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F8FAFC"));
+                Resources["BrushInputBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
+                Resources["BrushText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0F172A"));
+                Resources["BrushMuted"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569"));
+                Resources["BrushConsoleText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E293B"));
+                Resources["BrushAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0284C7"));
+                Resources["BrushAccentHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0369A1"));
+                Resources["BrushTeal"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D9488"));
+                Resources["BrushBtnHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#E2E8F0"));
+                BtnThemeToggle.Content = "Dark Mode";
+            }
+            else
+            {
+                Resources["BrushBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B1117"));
+                Resources["BrushCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#131C26"));
+                Resources["BrushSubCard"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#182330"));
+                Resources["BrushConsole"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#080D12"));
+                Resources["BrushBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#233242"));
+                Resources["BrushInputBg"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#182330"));
+                Resources["BrushInputBorder"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#2E4156"));
+                Resources["BrushText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F1F5F9"));
+                Resources["BrushMuted"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#94A3B8"));
+                Resources["BrushConsoleText"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#CBD5E1"));
+                Resources["BrushAccent"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0EA5E9"));
+                Resources["BrushAccentHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#38BDF8"));
+                Resources["BrushTeal"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#14B8A6"));
+                Resources["BrushBtnHover"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1E2C3B"));
+                BtnThemeToggle.Content = "Light Mode";
+            }
+        }
+
+        private void BtnThemeToggle_Click(object sender, RoutedEventArgs e)
+        {
+            ApplyTheme(!_isLightTheme);
         }
 
         private async void PollTimer_Tick(object sender, EventArgs e)
@@ -127,8 +229,12 @@ namespace NothingLink
             _adbPath = Path.Combine(_rootDir, "bin", "scrcpy", "adb.exe");
             _scrcpyPath = Path.Combine(_rootDir, "bin", "scrcpy", "scrcpy.exe");
             _iniPath = Path.Combine(_rootDir, "settings.ini");
-            _apkPath = Path.Combine(_rootDir, "companion", "nothing-connect-companion.apk");
-            _setupExePath = Path.Combine(_rootDir, "NothingLink-Setup.exe");
+            string newApk = Path.Combine(_rootDir, "companion", "droidlink-companion.apk");
+            string oldApk = Path.Combine(_rootDir, "companion", "nothing-connect-companion.apk");
+            _apkPath = (!File.Exists(newApk) && File.Exists(oldApk)) ? oldApk : newApk;
+            string newSetup = Path.Combine(_rootDir, "DroidLink-Setup.exe");
+            string oldSetup = Path.Combine(_rootDir, "NothingLink-Setup.exe");
+            _setupExePath = (!File.Exists(newSetup) && File.Exists(oldSetup)) ? oldSetup : newSetup;
             _serverDir = Path.Combine(_rootDir, "server");
         }
 
@@ -140,7 +246,7 @@ namespace NothingLink
                 string defaultIni =
                     "[Network]\r\n" +
                     "WirelessIp=10.38.115.80\r\n" +
-                    "HotspotSsid=Nothing phone (2a) Plus\r\n\r\n" +
+                    "HotspotSsid=Android Phone Hotspot\r\n\r\n" +
                     "[Display]\r\n" +
                     "VirtualResolution=1920x1080\r\n" +
                     "MaxFps=120\r\n" +
@@ -604,7 +710,7 @@ namespace NothingLink
                     _connectedTarget = target;
 
                     var modelRes = await RunAdbAsync("-s " + target + " shell getprop ro.product.model", 3000);
-                    string model = string.IsNullOrEmpty(modelRes.Output) ? "Nothing Phone" : modelRes.Output;
+                    string model = string.IsNullOrEmpty(modelRes.Output) ? "Android Phone" : modelRes.Output;
                     string modeText = target == "127.0.0.1:5556"
                         ? "5G Cloud P2P Tunnel"
                         : (target.Contains(":") ? "Wi-Fi Hotspot / Wireless" : "USB High-Speed");
@@ -624,7 +730,7 @@ namespace NothingLink
                     string sub = activeGws.Count > 0
                         ? string.Format("Gateway {0} active, but port 5555 closed. Plug USB once & click '1-Click Phone Setup' or enable Wireless ADB.", activeGws[0])
                         : "Plug in USB cable OR connect PC Wi-Fi to your phone's Hotspot.";
-                    UpdateStatus("#EAB308", "Scanning for Nothing Phone...", sub);
+                    UpdateStatus("#EAB308", "Scanning for Android phone...", sub);
                 }
             }
             finally
@@ -752,7 +858,7 @@ namespace NothingLink
                     scriptLines.Add(string.Format("cmd input motionevent UP {0} {1}", last[0], last[1]));
                 }
 
-                string tmp = Path.Combine(Path.GetTempPath(), "nothing_unlock.sh");
+                string tmp = Path.Combine(Path.GetTempPath(), "droidlink_unlock.sh");
                 // IMPORTANT: Write pure Unix LF (\n) line endings so Android /system/bin/sh executes cleanly
                 string unixScript = string.Join("\n", scriptLines) + "\n";
                 await Task.Run(delegate { File.WriteAllText(tmp, unixScript, Encoding.ASCII); });
@@ -796,7 +902,7 @@ namespace NothingLink
             await ScanDeviceAsync(false);
             if (string.IsNullOrEmpty(_connectedTarget))
             {
-                MessageBox.Show("No phone detected. Connect USB or phone Hotspot first.", "Nothing Link", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("No phone detected. Connect USB or phone Hotspot first.", "DroidLink", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             await UnlockDeviceAsync(_connectedTarget);
@@ -810,8 +916,8 @@ namespace NothingLink
                 if (string.IsNullOrEmpty(_connectedTarget))
                 {
                     MessageBox.Show(
-                        "No Nothing Phone detected.\n\nPlease either:\n1. Plug in USB cable (enable USB Debugging), OR\n2. Connect PC Wi-Fi to your phone Hotspot (and click 1-Click Setup once via USB).",
-                        "Nothing Link // Phone Not Connected",
+                        "No Android phone detected.\n\nPlease either:\n1. Plug in USB cable (enable USB Debugging), OR\n2. Connect PC Wi-Fi to your phone Hotspot (and click 1-Click Setup once via USB).",
+                        "DroidLink // Phone Not Connected",
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                     return;
@@ -845,11 +951,11 @@ namespace NothingLink
             string scrcpyArgs;
             if (isRemote5G)
             {
-                scrcpyArgs = string.Format("-s {0} --max-fps=60 --video-codec=h264 --video-bit-rate=4M --max-size=1200 --no-audio --shortcut-mod=lalt,ralt --window-title=\"Nothing Link // 5G Cloud\"", target);
+                scrcpyArgs = string.Format("-s {0} --max-fps=60 --video-codec=h264 --video-bit-rate=4M --max-size=1200 --no-audio --shortcut-mod=lalt,ralt --window-title=\"DroidLink // 5G Cloud\"", target);
             }
             else
             {
-                scrcpyArgs = string.Format("-s {0} --max-fps={1} --video-codec={2} --shortcut-mod=lalt,ralt --window-title=\"Nothing Link // {1} FPS\"", target, maxFps, videoCodec);
+                scrcpyArgs = string.Format("-s {0} --max-fps={1} --video-codec={2} --shortcut-mod=lalt,ralt --window-title=\"DroidLink // {1} FPS\"", target, maxFps, videoCodec);
             }
 
             if (screenOff)
@@ -914,7 +1020,7 @@ namespace NothingLink
             await ScanDeviceAsync(false);
             if (string.IsNullOrEmpty(_connectedTarget))
             {
-                MessageBox.Show("No connected phone found via ADB. Connect USB once or open the Cloud Web Dashboard for 5G remote hotspot.", "Nothing Link", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("No connected phone found via ADB. Connect USB once or open the Cloud Web Dashboard for 5G remote hotspot.", "DroidLink", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -980,7 +1086,7 @@ namespace NothingLink
             if (string.IsNullOrEmpty(_connectedTarget))
             {
                 MessageBox.Show(
-                    "Please plug your Nothing Phone via USB cable with USB Debugging enabled first.\n(Also tap 'Allow USB debugging' if prompted on your phone screen!)",
+                    "Please plug your Android phone via USB cable with USB Debugging enabled first.\n(Also tap 'Allow USB debugging' if prompted on your phone screen!)",
                     "Phone Not Detected",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
@@ -992,7 +1098,7 @@ namespace NothingLink
 
             if (File.Exists(_apkPath))
             {
-                Log("Installing Nothing Link Companion APK...");
+                Log("Installing DroidLink Companion APK...");
                 var instRes = await RunAdbAsync(string.Format("-s {0} install -r -d \"{1}\"", target, _apkPath), 30000);
                 string instMsg = (instRes.Output + " " + instRes.Error).Trim();
                 if (instMsg.Contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || instMsg.Contains("INSTALL_FAILED_VERSION_DOWNGRADE"))
@@ -1056,7 +1162,7 @@ namespace NothingLink
             if (res.Output.Contains("SHIZUKU_NOT_INSTALLED"))
             {
                 Log("[ERROR] Shizuku app is not installed on your phone.");
-                MessageBox.Show("Shizuku app is not installed on your Nothing Phone.\nInstall Shizuku from Play Store or GitHub first.", "Shizuku Missing", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Shizuku app is not installed on your Android phone.\nInstall Shizuku from Play Store or GitHub first.", "Shizuku Missing", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -1175,7 +1281,7 @@ namespace NothingLink
                     {
                         using (var wc = new WebClient())
                         {
-                            wc.Headers.Add("User-Agent", "NothingLink-App");
+                            wc.Headers.Add("User-Agent", "DroidLink-App/4.0");
                             wc.DownloadFile(SCRCPY_ZIP_URL, zipTmp);
                         }
                         if (Directory.Exists(extTmp)) Directory.Delete(extTmp, true);
@@ -1206,7 +1312,7 @@ namespace NothingLink
                     {
                         using (var wc = new WebClient())
                         {
-                            wc.Headers.Add("User-Agent", "NothingLink-App");
+                            wc.Headers.Add("User-Agent", "DroidLink-App/4.0");
                             wc.DownloadFile(APK_RELEASE_URL, _apkPath);
                         }
                     });
@@ -1252,17 +1358,201 @@ namespace NothingLink
         private void BtnSaveSettings_Click(object sender, RoutedEventArgs e)
         {
             SaveSettings();
-            MessageBox.Show("Settings saved to settings.ini!", "Nothing Link", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Settings saved to settings.ini!", "DroidLink", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private async void BtnScan_Click(object sender, RoutedEventArgs e)
+        private void BtnScan_Click(object sender, RoutedEventArgs e)
         {
-            await ScanDeviceAsync(true);
+            var _ = ScanDeviceAsync(true);
         }
 
         private void BtnClearLog_Click(object sender, RoutedEventArgs e)
         {
             TxtLog.Clear();
+        }
+
+        #endregion
+
+        #region GitHub Release Update Checker
+
+        private static int[] ParseSemVer(string raw)
+        {
+            int[] parts = new int[] { 0, 0, 0 };
+            if (string.IsNullOrWhiteSpace(raw)) return parts;
+            MatchCollection ms = Regex.Matches(raw, @"\d+");
+            for (int i = 0; i < Math.Min(3, ms.Count); i++)
+            {
+                int v;
+                if (int.TryParse(ms[i].Value, out v)) parts[i] = v;
+            }
+            return parts;
+        }
+
+        private static bool IsRemoteNewer(string remoteTag, string localVer)
+        {
+            int[] r = ParseSemVer(remoteTag);
+            int[] l = ParseSemVer(localVer);
+            for (int i = 0; i < 3; i++)
+            {
+                if (r[i] > l[i]) return true;
+                if (r[i] < l[i]) return false;
+            }
+            return false;
+        }
+
+        private async Task CheckForGitHubUpdatesAsync(bool manual)
+        {
+            try
+            {
+                string json = await Task.Run(delegate
+                {
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "DroidLink-Desktop/" + CURRENT_APP_VERSION);
+                        wc.Headers.Add("Accept", "application/vnd.github+json");
+                        return wc.DownloadString(LATEST_RELEASE_API);
+                    }
+                });
+
+                Match tagM = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                if (!tagM.Success)
+                {
+                    if (manual) MessageBox.Show("Could not read latest GitHub release tag.", "Update Check", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                string remoteTag = tagM.Groups[1].Value.Trim();
+                Match titleM = Regex.Match(json, "\"name\"\\s*:\\s*\"([^\"]+)\"");
+                Match htmlM = Regex.Match(json, "\"html_url\"\\s*:\\s*\"([^\"]+)\"");
+                Match exeM = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*Setup\\.exe)\"", RegexOptions.IgnoreCase);
+                if (!exeM.Success)
+                    exeM = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*\\.exe)\"", RegexOptions.IgnoreCase);
+
+                if (IsRemoteNewer(remoteTag, CURRENT_APP_VERSION))
+                {
+                    _latestUpdateTag = remoteTag;
+                    _latestUpdateTitle = titleM.Success ? titleM.Groups[1].Value.Trim() : remoteTag;
+                    _latestUpdatePageUrl = htmlM.Success ? htmlM.Groups[1].Value : RELEASES_PAGE_URL;
+                    _latestUpdateExeUrl = exeM.Success ? exeM.Groups[1].Value : "";
+
+                    TxtUpdateHeadline.Text = "DroidLink Update Available: " + _latestUpdateTag + " (Current: v" + CURRENT_APP_VERSION + ")";
+                    TxtUpdateDetails.Text = "Release: " + _latestUpdateTitle + " • Click Download & Update to install the newest version.";
+                    UpdateBanner.Visibility = Visibility.Visible;
+                    Log("[UPDATE] New GitHub release detected: " + _latestUpdateTag);
+
+                    ShowUpdateTrayBalloon(_latestUpdateTag, _latestUpdateTitle);
+
+                    if (manual)
+                    {
+                        PromptAndInstallUpdate();
+                    }
+                }
+                else
+                {
+                    UpdateBanner.Visibility = Visibility.Collapsed;
+                    if (manual)
+                    {
+                        MessageBox.Show("DroidLink v" + CURRENT_APP_VERSION + " is already up to date!", "No Updates Found", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (manual)
+                {
+                    MessageBox.Show("Could not check GitHub updates:\n" + ex.Message, "Update Check", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+        }
+
+        private void ShowUpdateTrayBalloon(string tag, string title)
+        {
+            try
+            {
+                if (_trayIcon == null)
+                {
+                    _trayIcon = new WinForms.NotifyIcon();
+                    string selfExe = Process.GetCurrentProcess().MainModule.FileName;
+                    _trayIcon.Icon = Drawing.Icon.ExtractAssociatedIcon(selfExe);
+                    _trayIcon.Text = "DroidLink Update Ready";
+                    _trayIcon.BalloonTipClicked += delegate { Dispatcher.BeginInvoke(new Action(PromptAndInstallUpdate)); };
+                }
+                _trayIcon.Visible = true;
+                _trayIcon.ShowBalloonTip(
+                    6000,
+                    "DroidLink Update Available (" + tag + ")",
+                    "New release \"" + title + "\" is live on GitHub. Click here to update.",
+                    WinForms.ToolTipIcon.Info);
+            }
+            catch { }
+        }
+
+        private void PromptAndInstallUpdate()
+        {
+            if (string.IsNullOrEmpty(_latestUpdateTag)) return;
+            var res = MessageBox.Show(
+                "A new DroidLink release is available on GitHub!\n\nInstalled: v" + CURRENT_APP_VERSION +
+                "\nLatest: " + _latestUpdateTag +
+                "\n\nClick YES to download & launch the latest setup installer, or NO to view the release page.",
+                "DroidLink Update Available",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Information);
+
+            if (res == MessageBoxResult.Yes)
+            {
+                if (!string.IsNullOrEmpty(_latestUpdateExeUrl))
+                {
+                    var _ = DownloadAndLaunchInstallerUpdateAsync(_latestUpdateExeUrl, _latestUpdateTag);
+                }
+                else
+                {
+                    Process.Start(new ProcessStartInfo { FileName = _latestUpdatePageUrl, UseShellExecute = true });
+                }
+            }
+            else if (res == MessageBoxResult.No)
+            {
+                Process.Start(new ProcessStartInfo { FileName = _latestUpdatePageUrl, UseShellExecute = true });
+            }
+        }
+
+        private async Task DownloadAndLaunchInstallerUpdateAsync(string url, string tag)
+        {
+            try
+            {
+                BtnInstallUpdate.IsEnabled = false;
+                BtnInstallUpdate.Content = "Downloading...";
+                string setupTmp = Path.Combine(Path.GetTempPath(), "DroidLink-Setup-" + tag + ".exe");
+                await Task.Run(delegate
+                {
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "DroidLink-Updater/4.0");
+                        wc.DownloadFile(url, setupTmp);
+                    }
+                });
+                Process.Start(new ProcessStartInfo { FileName = setupTmp, UseShellExecute = true });
+                Close();
+            }
+            catch (Exception ex)
+            {
+                BtnInstallUpdate.IsEnabled = true;
+                BtnInstallUpdate.Content = "Download & Update";
+                MessageBox.Show("Failed to download update:\n" + ex.Message, "Update Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private async void BtnCheckUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            BtnCheckUpdates.IsEnabled = false;
+            BtnCheckUpdates.Content = "Checking...";
+            await CheckForGitHubUpdatesAsync(true);
+            BtnCheckUpdates.IsEnabled = true;
+            BtnCheckUpdates.Content = "Check Updates";
+        }
+
+        private void BtnInstallUpdate_Click(object sender, RoutedEventArgs e)
+        {
+            PromptAndInstallUpdate();
         }
 
         #endregion

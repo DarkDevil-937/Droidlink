@@ -2,6 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="nothing_red">#FFD71921</color>
-    <color name="nothing_dark">#FF070709</color>
+    <color name="droidlink_cyan">#FF0EA5E9</color>
+    <color name="droidlink_teal">#FF14B8A6</color>
+    <color name="droidlink_slate_dark">#FF0B1117</color>
+    <color name="droidlink_slate_light">#FFF3F6FA</color>
 </resources>

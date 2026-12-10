@@ -19,7 +19,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Nothing Link"
+        android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -28,7 +28,7 @@
             android:name="moe.shizuku.client.V3_SUPPORT"
             android:value="true" />
 
-        <!-- Main Clean NOS 5.0 Companion Activity -->
+        <!-- Main Companion Activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -57,7 +57,7 @@
         <service
             android:name=".service.NothingAccessibilityService"
             android:exported="true"
-            android:label="Nothing Link Auto-Unlock"
+            android:label="DroidLink Auto-Unlock"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

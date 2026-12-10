@@ -339,7 +339,7 @@ async function startMirroring({ screenOff = true, target = null }) {
   // 3. Assemble Scrcpy arguments
   const scrcpyArgs = [
     '-s', serial,
-    '--window-title=Nothing-Connect',
+    '--window-title=DroidLink',
     '--stay-awake',
     '--power-off-on-close'
   ];
@@ -593,7 +593,7 @@ wss.on('connection', (ws) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`=================================================`);
-  console.log(`   NOTHING LINK MASTER CLOUD DASHBOARD`);
+  console.log(`   DROIDLINK CLOUD DASHBOARD`);
   console.log(`   URL: http://localhost:${PORT}`);
   console.log(`   ADB Bridge Port: ${ADB_TUNNEL_PORT}`);
   console.log(`=================================================`);

@@ -51,17 +51,17 @@ class ScreenCaptureService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Nothing Link Cloud Bridge",
+            "DroidLink Cloud Bridge",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Maintains WebRTC ADB Data Tunnel with Nothing Link PC"
+            description = "Maintains WebRTC ADB Data Tunnel with DroidLink PC"
         }
         nm.createNotificationChannel(channel)
     }
 
     private fun startForegroundNotification() {
         val notification = Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Nothing Link • Cloud Tunnel Active")
+            .setContentTitle("DroidLink • Cloud Tunnel Active")
             .setContentText("Connected to PC via 5G WebRTC mesh")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
             .setOngoing(true)

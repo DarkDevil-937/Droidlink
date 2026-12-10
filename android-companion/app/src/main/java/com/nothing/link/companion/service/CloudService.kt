@@ -79,17 +79,17 @@ class CloudService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Nothing Link Cloud Engine",
+            "DroidLink Cloud Engine",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Maintains connection with Nothing Link Cloud for remote commands"
+            description = "Maintains connection with DroidLink Cloud for remote commands"
         }
         nm.createNotificationChannel(channel)
     }
 
     private fun buildNotification(statusText: String): Notification {
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Nothing Link • Connected")
+            .setContentTitle("DroidLink • Connected")
             .setContentText(statusText)
             .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
             .setOngoing(true)
@@ -126,6 +126,7 @@ class CloudService : Service() {
             startHeartbeat(uid)
             listenForIncomingSessions(uid)
             listenForCommands(uid)
+            launch { UpdateChecker.checkLatestRelease(this@CloudService, notifyOs = true) }
         }
     }
 
@@ -173,7 +174,7 @@ class CloudService : Service() {
         heartbeatJob?.cancel()
         heartbeatJob = scope.launch {
             val db = FirebaseFirestore.getInstance()
-            val modelName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifEmpty { "Nothing Phone" }
+            val modelName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifEmpty { "Android Phone" }
             val osVer = "Android ${Build.VERSION.RELEASE}"
 
             while (isActive) {
