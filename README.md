@@ -113,8 +113,8 @@ Prefer auditing and compiling everything yourself? Every component builds direct
 
 - **Windows Apps (`DroidLink.exe` & `DroidLink-Setup.exe`)** — built with Windows' built-in .NET Framework 4.7.2 MSBuild (`0` external NuGet dependencies):
   ```powershell
-  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-app\NothingLink.csproj /p:Configuration=Release
-  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-setup\NothingLinkSetup.csproj /p:Configuration=Release
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-app\DroidLink.csproj /p:Configuration=Release
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe windows-setup\DroidLinkSetup.csproj /p:Configuration=Release
   ```
 - **Android Companion App (`app-release.apk`)**:
   ```powershell
@@ -142,7 +142,6 @@ Prefer auditing and compiling everything yourself? Every component builds direct
 ├── windows-setup/            # DroidLink-Setup.exe Download & Install Wizard source (.NET 4.7.2)
 ├── android-companion/        # Universal Android Companion App (Kotlin + Jetpack Compose + Shizuku + Firebase)
 ├── server/                   # Node.js WebSocket & Firebase Cloud WebRTC ADB Dashboard
-├── core/                     # Standalone PowerShell helpers
 ├── settings.ini              # Default runtime settings template (Network, Display, Security)
 └── DroidLink-Setup.exe       # Single Windows Download & Install Wizard executable
 ```

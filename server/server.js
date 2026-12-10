@@ -248,7 +248,7 @@ async function performUnlock(target) {
       cmds.push(`cmd input motionevent UP ${last[0]} ${last[1]}`);
     }
 
-    const tmpSh = path.join(require('os').tmpdir(), 'nothing_server_unlock.sh');
+    const tmpSh = path.join(require('os').tmpdir(), 'droidlink_server_unlock.sh');
     fs.writeFileSync(tmpSh, cmds.join('\n') + '\n', 'ascii');
     await runAdb([...serialArgs, 'push', tmpSh, '/data/local/tmp/unlock.sh']);
     await runAdb([...serialArgs, 'shell', 'chmod', '755', '/data/local/tmp/unlock.sh']);

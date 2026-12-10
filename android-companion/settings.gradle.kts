@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "NothingLinkCompanion"
+rootProject.name = "DroidLinkCompanion"
 include(":app")

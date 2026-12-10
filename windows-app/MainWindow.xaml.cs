@@ -212,8 +212,9 @@ namespace NothingLink
             while (dir != null)
             {
                 if (File.Exists(Path.Combine(dir.FullName, "settings.ini")) ||
+                    File.Exists(Path.Combine(dir.FullName, "DroidLink.exe")) ||
                     Directory.Exists(Path.Combine(dir.FullName, "bin", "scrcpy")) ||
-                    Directory.Exists(Path.Combine(dir.FullName, "core")))
+                    Directory.Exists(Path.Combine(dir.FullName, "server")))
                 {
                     _rootDir = dir.FullName;
                     break;
