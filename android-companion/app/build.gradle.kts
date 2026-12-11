@@ -10,12 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "com.nothing.link.companion"
-        minSdk = 21 // Android 5.0 - includes Fire Stick compatible
+        minSdk = 21
         targetSdk = 35
         versionCode = 400
         versionName = "4.0.0"
         
-        // Fire Stick / Android TV compatible architectures
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
@@ -40,25 +39,43 @@ android {
         }
     }
 
-    // Enable Jetpack Compose
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.0"
+        kotlinCompilerExtensionVersion = "1.5.11"
     }
 
-    // Kotlin compiler options
     kotlinOptions {
         jvmTarget = "1.8"
     }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
-    implementation("androidx.activity:activity-ktx:1.8.2")
-    implementation("com.google.android.material:material:1.11.0")
-    implementation("androidx.compose.material3:material3:1.1.2")
-    implementation("androidx.compose.ui:ui:1.5.4")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.5.4")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.7.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.7.0")
+    // Core Android
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("com.google.android.material:material:1.12.0")
+    
+    // Compose
+    implementation(platform("androidx.compose:compose-bom:2024.11.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.compose.runtime:runtime-livedata")
+    
+    // Firebase
+    implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
+    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-firestore-ktx")
+    
+    // WebRTC
+    implementation("org.webrtc:google-webrtc:1.0.32000")
+    
+    // Shizuku
+    implementation("moe.shizuku:manager:13.5.2-r1024.5")
+    implementation("moe.shizuku:client:13.5.2-r1024.5")
 }
