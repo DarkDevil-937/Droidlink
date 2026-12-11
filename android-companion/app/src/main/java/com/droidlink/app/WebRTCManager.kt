@@ -135,6 +135,7 @@ class WebRtcManager(private val context: Context) {
                 .setFieldTrials(StreamingLatencyPolicy.RECEIVE_FIELD_TRIALS)
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(initializationOptions)
+            Logging.enableLogToDebugOutput(Logging.Severity.LS_INFO)
             Log.d(TAG, "VIDEO_RECEIVE_LOW_LATENCY_CONFIG: minPlayoutMs=0 maxPlayoutMs=${StreamingLatencyPolicy.RECEIVE_PLAYOUT_MAX_MS} minDecodePacingMs=${StreamingLatencyPolicy.RECEIVE_MIN_DECODE_PACING_MS} maxDecodeQueueFrames=${StreamingLatencyPolicy.RECEIVE_MAX_DECODE_QUEUE_FRAMES} jitterBuffer=enabled")
             logH264CodecCapabilities()
             Log.d(TAG, "GAMING_PLAYOUT_MODE: avSync=false videoStream=$VIDEO_STREAM_ID audioStream=$AUDIO_STREAM_ID reason=prevent_audio_playout_buffer_from_raising_video_minimum")
@@ -791,6 +792,8 @@ class WebRtcManager(private val context: Context) {
             override fun onSetSuccess() {
                 val queued = synchronized(lock) { remoteDescriptionSet = true; pendingCandidates.toList().also { pendingCandidates.clear() } }
                 Log.d(TAG, "Remote description set: $type; applying ${queued.size} queued ICE candidates")
+                sdp.lineSequence().filter { it.startsWith("m=") || it.startsWith("a=rtpmap") || it.startsWith("a=fmtp") }
+                    .forEach { Log.d(TAG, "REMOTE_SDP: $it") }
                 logVideoTransceivers("remote $type")
                 queued.forEach(::applyCandidate); onSuccess()
             }
