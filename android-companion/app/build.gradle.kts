@@ -1,92 +1,72 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.android)
 }
 
 android {
-    namespace = "com.nothing.link.companion"
-    compileSdk = 35
+    namespace = "com.droidlink.app"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.nothing.link.companion"
-        // minSdk 23: Firebase + Compose require it; covers FireOS 6/7/8
-        // (Fire TV Stick 3rd gen / 4K / Lite / Cube). FireOS 5 (API 22) is too old.
-        minSdk = 23
-        targetSdk = 35
-        versionCode = 400
-        versionName = "4.0.0"
+        applicationId = "com.droidlink.app"
+        minSdk = 28
+        targetSdk = 36
+        versionCode = 44
+        versionName = "3.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        vectorDrawables {
-            useSupportLibrary = true
-        }
-        ndk {
-            // Fire Stick / Android TV are ARM
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        externalNativeBuild { ndkBuild { arguments += "NDK_APPLICATION_MK:=src/main/jni/Application.mk" } }
+    }
+
+    signingConfigs {
+        create("release") {
+            val keystorePath = providers.environmentVariable("DROIDLINK_KEYSTORE_PATH").orNull
+            val keystorePassword = providers.environmentVariable("DROIDLINK_KEYSTORE_PASSWORD").orNull
+            if (!keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = keystorePassword
+                keyAlias = "droidlink"
+                keyPassword = keystorePassword
+            }
         }
     }
 
-    // Robust signing: use release keystore if present, else debug.
-    // The GitHub workflow re-signs the APK afterwards anyway.
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
-        debug {
-            applicationIdSuffix = ".debug"
-            isDebuggable = true
+            signingConfig = signingConfigs.getByName("release")
         }
     }
-
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
+        buildConfig = true
         compose = true
     }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.14"
-    }
-
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
+    ndkVersion = "27.0.12077973"
+    externalNativeBuild { ndkBuild { path = file("src/main/jni/Android.mk") } }
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation("androidx.compose.ui:ui:1.7.2")
-    implementation("androidx.compose.ui:ui-graphics:1.7.2")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.7.2")
-    implementation("androidx.compose.material3:material3:1.3.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
-
-    // Firebase Authentication & Firestore Cloud Sync
-    implementation(platform("com.google.firebase:firebase-bom:33.4.0"))
-    implementation("com.google.firebase:firebase-auth-ktx")
-    implementation("com.google.firebase:firebase-firestore-ktx")
-
-    // WebRTC Data Tunnel for ADB over 5G (known-good artifact on Maven Central)
-    implementation("io.getstream:stream-webrtc-android:1.3.1")
-
-    // Rikka Shizuku for zero-root 1-tap remote hotspot & wireless ADB control
-    implementation("dev.rikka.shizuku:api:12.2.0")
-    implementation("dev.rikka.shizuku:provider:12.2.0")
+    implementation(platform("com.google.firebase:firebase-bom:34.3.0"))
+    implementation("com.google.firebase:firebase-database")
+    implementation("io.github.webrtc-sdk:android:144.7559.12")
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.fragment)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.androidx.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }

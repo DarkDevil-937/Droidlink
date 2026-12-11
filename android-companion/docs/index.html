@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#050705">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests">
+  <meta name="description" content="DroidLink is low-latency Android-to-Android screen streaming, game audio, and controller sharing.">
+  <link rel="canonical" href="https://aihoward.github.io/DroidLink/">
+  <meta property="og:title" content="DroidLink — Android remote gaming">
+  <meta property="og:description" content="Low-latency Android-to-Android screen streaming and controller sharing.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aihoward.github.io/DroidLink/">
+  <meta property="og:image" content="assets/droidlink-hero.jpg">
+  <meta property="og:image:alt" content="Two Android gaming handhelds connected through DroidLink">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DroidLink — Android remote gaming">
+  <meta name="twitter:description" content="Low-latency Android-to-Android screen streaming and controller sharing.">
+  <meta name="twitter:image" content="assets/droidlink-hero.jpg">
+  <title>DroidLink — Android remote gaming</title>
+  <link rel="icon" href="assets/droidlink-logo.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="community.css">
+  <link rel="stylesheet" href="support-status.css">
+  <script src="app.js?v=20260824-1" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="DroidLink home">
+      <img src="assets/droidlink-logo.png" width="42" height="42" alt="">
+      <span>DROIDLINK</span>
+    </a>
+    <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Main navigation">
+      <a href="#home">Home</a><a href="#download">Download</a><a href="#releases">Releases</a><a href="#community">Community</a><a href="#about">About</a>
+      <a href="https://github.com/Aihoward/DroidLink" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="status-dot"></span> Android remote gaming</div>
+        <h1>Play together.<br><span>Anywhere.</span></h1>
+        <p class="hero-lede">Low-latency Android-to-Android screen streaming, game audio, and controller sharing—built for real gameplay.</p>
+        <aside class="support-alert" aria-labelledby="support-alert-title">
+          <strong id="support-alert-title">DroidLink v3.7 Stable is available</strong>
+          <p>v3.7 begins a new permanent signing identity. If v3.6 or an older build is installed, uninstall it once before installing v3.7. Future Obtainium updates can then install normally.</p>
+        </aside>
+        <div class="hero-actions">
+          <a class="button button-primary latest-download disabled" href="https://github.com/Aihoward/DroidLink/releases" aria-disabled="true">Checking latest APK…</a>
+          <a class="button button-discord" href="https://discord.gg/HdKQpKjWKY" target="_blank" rel="noopener noreferrer">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.5 5.34A16.3 16.3 0 0 0 15.44 4l-.5 1.03a15.1 15.1 0 0 0-5.87 0L8.55 4A16.5 16.5 0 0 0 4.5 5.35C1.93 9.17 1.24 12.9 1.59 16.57a16.5 16.5 0 0 0 4.98 2.5l1.2-1.65a10.8 10.8 0 0 1-1.88-.9l.46-.35c3.63 1.68 7.57 1.68 11.16 0l.47.35c-.6.35-1.24.65-1.9.9l1.2 1.65a16.4 16.4 0 0 0 4.98-2.5c.42-4.25-.72-7.94-2.76-11.23ZM8.77 14.3c-1.1 0-2-1.01-2-2.25s.88-2.26 2-2.26c1.12 0 2.02 1.02 2 2.26 0 1.24-.88 2.25-2 2.25Zm6.46 0c-1.1 0-2-1.01-2-2.25s.88-2.26 2-2.26c1.12 0 2.02 1.02 2 2.26 0 1.24-.88 2.25-2 2.25Z"/></svg>
+            Join the DroidLink Discord
+          </a>
+          <a class="button button-secondary" href="#releases">View releases</a>
+        </div>
+        <div class="release-summary" aria-live="polite">
+          <span><small>VERSION</small><strong id="hero-version">Checking…</strong></span>
+          <span><small>STATUS</small><strong id="hero-status">—</strong></span>
+          <span><small>RELEASED</small><strong id="hero-date">—</strong></span>
+          <span><small>APK SIZE</small><strong id="hero-size">—</strong></span>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="assets/droidlink-hero.jpg" width="1800" height="1012" alt="Two generic Android gaming handhelds linked by a green DroidLink streaming connection">
+        <div class="signal-chip"><span class="status-dot"></span> STREAM &amp; CONTROL</div>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="section-heading"><span>01 / DOWNLOAD</span><h2>Get DroidLink 3.7</h2><p>Version 3.7 is the current supported stable build. GitHub Releases remains the source of truth, and this page links directly to its signed APK.</p></div>
+      <div id="latest-release" class="featured-release skeleton-card" aria-live="polite">
+        <div><span class="badge">CHECKING GITHUB</span><h3>Finding the latest stable release…</h3><p>Release details will appear here.</p></div>
+      </div>
+      <div id="beta-release" class="beta-callout" hidden></div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="section-heading"><span>02 / BUILT FOR PLAY</span><h2>The link between your Android devices</h2></div>
+      <div class="feature-grid">
+        <article><b>01</b><h3>Android-to-Android</h3><p>Stream a host Android screen to a second Android phone, tablet, or handheld.</p></article>
+        <article><b>02</b><h3>Low-latency controls</h3><p>Forward physical controller input to the host over a WebRTC DataChannel.</p></article>
+        <article><b>03</b><h3>Game audio</h3><p>Carry compatible game and device audio alongside the video stream.</p></article>
+        <article><b>04</b><h3>Direct sessions</h3><p>Host or join with a room code, using direct P2P when possible and TURN fallback when needed.</p></article>
+        <article><b>05</b><h3>Adaptive streaming</h3><p>WebRTC adjusts quality to changing device and network conditions.</p></article>
+        <article><b>06</b><h3>Live diagnostics</h3><p>Inspect route, latency, video, audio, and controller performance inside the app.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="releases">
+      <div class="section-heading"><span>03 / RELEASES</span><h2>Release history</h2><p>Version 3.7 is supported. Older entries remain visible for project history but their APKs are not recommended or linked for installation.</p></div>
+      <div id="release-list" class="release-list" aria-live="polite"><p class="loading">Loading public GitHub releases…</p></div>
+      <div class="center"><button id="show-more" class="button button-secondary" hidden>Show older releases</button></div>
+    </section>
+
+    <section class="section install-section" id="install">
+      <div class="section-heading"><span>04 / INSTALL</span><h2>Install on Android</h2></div>
+      <ol class="install-steps">
+        <li><span>1</span><div><h3>Remove older DroidLink</h3><p>If v3.6 or older is installed, uninstall it once because v3.7 uses the new permanent signing identity.</p></div></li>
+        <li><span>2</span><div><h3>Download v3.7</h3><p>Download the official DroidLink v3.7 APK from this site or GitHub Releases.</p></div></li>
+        <li><span>3</span><div><h3>Allow this source</h3><p>If Android asks, allow installation from that browser or file manager only.</p></div></li>
+        <li><span>4</span><div><h3>Install on both devices</h3><p>Confirm both devices run v3.7. Obtainium can handle later updates signed with this same key.</p></div></li>
+      </ol>
+      <p class="safety-note">DroidLink never asks you to disable Android security globally or bypass Play Protect.</p>
+    </section>
+
+    <section class="section" id="community">
+      <div class="community-card">
+        <div>
+          <div class="section-heading"><span>05 / COMMUNITY</span><h2>Join the DroidLink community</h2></div>
+          <p>Talk with other users, get help, compare device and controller compatibility, share test results, and follow development updates. Use GitHub Issues for formal, reproducible bug reports.</p>
+        </div>
+        <a class="button button-discord" href="https://discord.gg/HdKQpKjWKY" target="_blank" rel="noopener noreferrer">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19.5 5.34A16.3 16.3 0 0 0 15.44 4l-.5 1.03a15.1 15.1 0 0 0-5.87 0L8.55 4A16.5 16.5 0 0 0 4.5 5.35C1.93 9.17 1.24 12.9 1.59 16.57a16.5 16.5 0 0 0 4.98 2.5l1.2-1.65a10.8 10.8 0 0 1-1.88-.9l.46-.35c3.63 1.68 7.57 1.68 11.16 0l.47.35c-.6.35-1.24.65-1.9.9l1.2 1.65a16.4 16.4 0 0 0 4.98-2.5c.42-4.25-.72-7.94-2.76-11.23ZM8.77 14.3c-1.1 0-2-1.01-2-2.25s.88-2.26 2-2.26c1.12 0 2.02 1.02 2 2.26 0 1.24-.88 2.25-2 2.25Zm6.46 0c-1.1 0-2-1.01-2-2.25s.88-2.26 2-2.26c1.12 0 2.02 1.02 2 2.26 0 1.24-.88 2.25-2 2.25Z"/></svg>
+          Join the DroidLink Discord
+        </a>
+      </div>
+    </section>
+
+    <section class="section about-grid" id="about">
+      <div><div class="section-heading"><span>06 / ABOUT</span><h2>Independent. Open source. Tested on real devices.</h2></div><p>DroidLink is an independently created Android project built through AI-assisted development and iterative physical-device testing. It is not an official product of OpenAI, Google, Android, or any device manufacturer.</p></div>
+      <div class="github-card"><img src="assets/droidlink-logo.png" width="88" height="88" alt="DroidLink controller-link logo"><h3>Explore the project</h3><p>View the MIT-licensed source, report reproducible bugs, or browse every release on GitHub.</p><div class="card-actions"><a href="https://github.com/Aihoward/DroidLink" target="_blank" rel="noopener noreferrer">Repository</a><a href="https://github.com/Aihoward/DroidLink/releases" target="_blank" rel="noopener noreferrer">Releases</a><a href="https://github.com/Aihoward/DroidLink/issues" target="_blank" rel="noopener noreferrer">Issues</a></div></div>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="#home"><img src="assets/droidlink-logo.png" width="36" height="36" alt=""><span>DROIDLINK</span></a><p>No ads. No analytics. No tracking cookies.</p><p>© 2026 DroidLink · <a href="https://github.com/Aihoward/DroidLink/blob/main/LICENSE">MIT License</a></p></footer>
+</body>
+</html>

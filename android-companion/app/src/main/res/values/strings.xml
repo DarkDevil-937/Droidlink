@@ -1,4 +1,3 @@
 <resources>
-    <string name="app_name">DroidLink</string>
-    <string name="accessibility_description">Enables automated pattern unlock and cross-screen control for DroidLink PC streaming across Android devices.</string>
+    <string name="app_name">Droid Link</string>
 </resources>
