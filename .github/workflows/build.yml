@@ -8,37 +8,44 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 20
+    
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          # Push your modified android-companion/ contents
-          path: android-companion
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK 17 (v5)
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Accept Android licenses
-        run: |
-          yes | sdkmanager --licenses
-          cd $ANDROID_HOME/cmdline-tools/latest
-          bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
-
       - name: Set up Android SDK
         env:
-          ANDROID_HOME: ${{ runner.temp }}/android-sdk
+          ANDROID_HOME: /root/android-sdk
         run: |
+          export ANDROID_HOME=/root/android-sdk
           mkdir -p $ANDROID_HOME/cmdline-tools/latest
-          curl -o cmdliner.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip cmdliner.zip -d $ANDROID_HOME/cmdline-tools/latest
-          rm cmdliner.zip
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
+          curl -o cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip cmdline.zip -d $ANDROID_HOME/cmdline-tools/latest && rm cmdline.zip
+          echo "ANDROID_HOME=/root/android-sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/root/android-sdk" >> $GITHUB_ENV
+
+      - name: Accept Android licenses
+        env:
+          ANDROID_HOME: /root/android-sdk
+        run: |
+          yes | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+
+      - name: Install SDK packages
+        env:
+          ANDROID_HOME: /root/android-sdk
+        run: |
+          /root/android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
+
+      - name: Create local.properties
+        run: |
+          echo "sdk.dir=/root/android-sdk" > android-companion/local.properties
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -46,17 +53,19 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradse-${{ runner.os }}-${{ hashFiles('android-companion/gradlew', 'android-companion/gradle.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android-companion/gradlew') }}
 
       - name: Grant execute permission for gradlew
         run: chmod +x android-companion/gradlew
 
       - name: Build Release APK
         working-directory: android-companion
+        env:
+          ANDROID_SDK_ROOT: /root/android-sdk
+          ANDROID_HOME: /root/android-sdk
         run: |
-          export ANDROID_SDK_ROOT=$ANDROID_HOME
-          export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:$ANDROID_SDK_ROOT/platform-tools
-          ./gradlew assembleRelease -PciVersionName=1.0 -PciVersionCode=400
+          export PATH=$PATH:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools
+          ./gradlew assembleRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
