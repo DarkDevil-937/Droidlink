@@ -6,17 +6,16 @@ plugins {
 
 android {
     namespace = "com.droidlink.app"
-    compileSdk = 36
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.droidlink.app"
         minSdk = 28
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 44
         versionName = "3.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        externalNativeBuild { ndkBuild { arguments += "NDK_APPLICATION_MK:=src/main/jni/Application.mk" } }
     }
 
     signingConfigs {
@@ -41,12 +40,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    packaging {
+        jniLibs {
+            keepDebugSymbols += "**/*.so"
+        }
+    }
     buildFeatures {
         buildConfig = true
         compose = true
     }
-    ndkVersion = "27.0.12077973"
-    externalNativeBuild { ndkBuild { path = file("src/main/jni/Android.mk") } }
 }
 
 dependencies {
