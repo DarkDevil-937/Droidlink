@@ -21,31 +21,23 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        env:
-          ANDROID_HOME: /root/android-sdk
         run: |
-          export ANDROID_HOME=/root/android-sdk
-          mkdir -p $ANDROID_HOME/cmdline-tools/latest
+          mkdir -p $HOME/android-sdk/cmdline-tools/latest
           curl -o cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip cmdline.zip -d $ANDROID_HOME/cmdline-tools/latest && rm cmdline.zip
-          echo "ANDROID_HOME=/root/android-sdk" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=/root/android-sdk" >> $GITHUB_ENV
+          unzip cmdline.zip -d $HOME/android-sdk/cmdline-tools/latest && rm cmdline.zip
+          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
 
       - name: Accept Android licenses
-        env:
-          ANDROID_HOME: /root/android-sdk
-        run: |
-          yes | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
 
       - name: Install SDK packages
-        env:
-          ANDROID_HOME: /root/android-sdk
         run: |
-          /root/android-sdk/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
 
       - name: Create local.properties
         run: |
-          echo "sdk.dir=/root/android-sdk" > android-companion/local.properties
+          echo "sdk.dir=$ANDROID_HOME" > android-companion/local.properties
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -61,10 +53,10 @@ jobs:
       - name: Build Release APK
         working-directory: android-companion
         env:
-          ANDROID_SDK_ROOT: /root/android-sdk
-          ANDROID_HOME: /root/android-sdk
+          ANDROID_SDK_ROOT: $ANDROID_HOME
+          ANDROID_HOME: $ANDROID_HOME
         run: |
-          export PATH=$PATH:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools
+          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
           ./gradlew assembleRelease
 
       - name: Upload APK artifact
