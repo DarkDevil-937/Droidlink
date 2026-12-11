@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    tools:overrideLibrary="androidx.tv.foundation,androidx.tv.material">
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Network & Connectivity Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -25,8 +24,16 @@
     <!-- Shizuku Permission for Zero-Root Hotspot & ADB Control -->
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
-    <!-- TV / Fire Stick Specific -->
-    <uses-permission android:name="android.permission.BIND_APPWIDGET" />
+    <!-- Fire Stick / Android TV: installable on devices without touchscreen, not leanback-required -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.faketouch"
+        android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -40,16 +47,18 @@
             android:name="moe.shizuku.client.V3_SUPPORT"
             android:value="true" />
 
-        <!-- Main Activity - Phone & TV (Leanback) Launcher -->
+        <!-- Single Main Activity: shows on both phone launcher AND Fire Stick/TV leanback launcher -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|smallestScreenSize|layoutDirection"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
@@ -69,7 +78,7 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Zero-Root Automated Pattern Unlock Service (Pattern 159873) -->
+        <!-- Zero-Root Automated Pattern Unlock Service -->
         <service
             android:name=".service.NothingAccessibilityService"
             android:exported="true"
