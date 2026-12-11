@@ -48,6 +48,14 @@ android {
     }
 }
 
+repositories {
+    google()
+    mavenCentral()
+    maven { url = uri("https://jitpack.io") }
+    // WebRTC maven
+    maven { url = uri("https://maven.google.com") }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
@@ -69,8 +77,10 @@ dependencies {
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-firestore-ktx")
     
+    // WebRTC - use version available in Google Maven
     implementation("org.webrtc:google-webrtc:1.0.32000")
     
-    implementation("moe.shizuku:manager:13.5.2-r1024.5")
-    implementation("moe.shizuku:client:13.5.2-r1024.5")
+    // Shizuku - correct artifacts from JitPack
+    implementation("dev.rikka.shizuku:api:13.5.2-r1024.5")
+    implementation("dev.rikka.shizuku:provider:13.5.2-r1024.5")
 }
