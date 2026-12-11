@@ -10,7 +10,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -95,6 +98,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -145,6 +149,33 @@ fun DroidLinkApp(context: Context) {
     val installedVersion = remember { UpdateChecker.getCurrentVersionName(context) }
 
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
+
+    DisposableEffect(useDark, awayModeBlackScreen) {
+        val activity = view.context as? ComponentActivity
+        val isLightAppearance = !useDark && !awayModeBlackScreen
+        if (activity != null && !view.isInEditMode) {
+            activity.enableEdgeToEdge(
+                statusBarStyle = if (isLightAppearance) {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                } else {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                },
+                navigationBarStyle = if (isLightAppearance) {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT
+                    )
+                } else {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                }
+            )
+        }
+        onDispose {}
+    }
 
     LaunchedEffect(Unit) {
         // Automatic GitHub Release update check cleanly off the main thread
@@ -179,8 +210,9 @@ fun DroidLinkApp(context: Context) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(18.dp)
-                .verticalScroll(rememberScrollState()),
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header Pill
