@@ -39,7 +39,9 @@ import com.nothing.link.companion.service.NothingAccessibilityService
 import com.nothing.link.companion.service.ReleaseUpdateInfo
 import com.nothing.link.companion.service.ShizukuManager
 import com.nothing.link.companion.service.ScreenCaptureService
-import kotlinx.coroutines.* MainActivity : ComponentActivity() {
+import kotlinx.coroutines.*
+
+class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
