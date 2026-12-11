@@ -1,67 +1,46 @@
-name: Build DroidLink Companion Release
-
+name: Build APK
 on:
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
 
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up JDK 17 (v5)
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: 17
 
-      - name: Set up Android SDK
-        run: |
-          mkdir -p $HOME/android-sdk/cmdline-tools/latest
-          curl -o cmdline.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          unzip cmdline.zip -d $HOME/android-sdk/cmdline-tools/latest && rm cmdline.zip
-          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> $GITHUB_ENV
-
-      - name: Accept Android licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
+      - uses: android-actions/setup-android@v3
 
       - name: Install SDK packages
-        run: |
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35" "build-tools;34.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
 
-      - name: Create local.properties
-        run: |
-          echo "sdk.dir=$ANDROID_HOME" > android-companion/local.properties
-
-      - name: Cache Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('android-companion/gradlew') }}
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x android-companion/gradlew
-
-      - name: Build Release APK
+      - name: Build release APK
         working-directory: android-companion
-        env:
-          ANDROID_SDK_ROOT: $ANDROID_HOME
-          ANDROID_HOME: $ANDROID_HOME
         run: |
-          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
-          ./gradlew assembleRelease
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Align and sign
+        working-directory: android-companion
+        run: |
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          keytool -genkeypair -keystore debug.jks -alias key \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android -dname "CN=DroidLink"
+          "$BT/zipalign" -p -f 4 "$APK" aligned.apk
+          "$BT/apksigner" sign --ks debug.jks \
+            --ks-pass pass:android --key-pass pass:android \
+            --out app-release.apk aligned.apk
+          "$BT/apksigner" verify --verbose app-release.apk
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: app-release
-          path: android-companion/app/build/outputs/apk/release/app-release.apk
-          retention-days: 7
+          name: droidlink-apk
+          path: android-companion/app-release.apk
