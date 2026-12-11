@@ -129,8 +129,10 @@ fun DroidLinkApp(context: Context) {
 
     var hasShizuku by remember { mutableStateOf(ShizukuManager.hasShizukuPermission()) }
     var isShizukuRunning by remember { mutableStateOf(ShizukuManager.isShizukuRunning()) }
+    var hasWriteSettings by remember { mutableStateOf(ShizukuManager.hasWriteSettingsPermission(context)) }
+    var hasWriteSecure by remember { mutableStateOf(ShizukuManager.hasWriteSecureSettingsPermission(context)) }
     var hasA11y by remember { mutableStateOf(NothingAccessibilityService.instance != null) }
-    var isHotspotOn by remember { mutableStateOf(CloudService.isHotspotActive) }
+    var isHotspotOn by remember { mutableStateOf(CloudService.isHotspotActive || ShizukuManager.isHotspotCurrentlyActive(context)) }
     var wirelessAdbState by remember { mutableStateOf(ShizukuManager.getWirelessAdbState(context)) }
     var awayModeBlackScreen by remember { mutableStateOf(false) }
 
@@ -192,8 +194,15 @@ fun DroidLinkApp(context: Context) {
         while (true) {
             hasShizuku = ShizukuManager.hasShizukuPermission()
             isShizukuRunning = ShizukuManager.isShizukuRunning()
+            if (hasShizuku) {
+                withContext(Dispatchers.IO) { ShizukuManager.ensureSelfPermissionsViaShizuku(context) }
+            }
+            hasWriteSettings = ShizukuManager.hasWriteSettingsPermission(context)
+            hasWriteSecure = ShizukuManager.hasWriteSecureSettingsPermission(context)
             hasA11y = NothingAccessibilityService.instance != null
-            isHotspotOn = CloudService.isHotspotActive
+            isHotspotOn = withContext(Dispatchers.IO) {
+                ShizukuManager.isHotspotCurrentlyActive(context)
+            } || CloudService.isHotspotActive
             wirelessAdbState = withContext(Dispatchers.IO) { ShizukuManager.getWirelessAdbState(context) }
             val u = FirebaseAuth.getInstance().currentUser
             isSignedInWithEmail = (u != null && !u.isAnonymous && !u.email.isNullOrBlank())
@@ -371,41 +380,25 @@ fun DroidLinkApp(context: Context) {
                         )
                     )
                     .clickable {
-                        if (!hasShizuku) {
-                            Toast.makeText(context, "Please grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
-                            ShizukuManager.requestShizukuPermission()
-                        } else {
-                            val targetState = !isHotspotOn
-                            scope.launch(Dispatchers.IO) {
-                                val res = ShizukuManager.setHotspotEnabled(targetState)
-                                withContext(Dispatchers.Main) {
-                                    if (res.isSuccess) {
-                                        isHotspotOn = targetState
-                                        Toast.makeText(
-                                            context,
-                                            if (targetState) "Wi-Fi Hotspot Activated!" else "Hotspot Turned Off",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    } else {
-                                        val a11y = NothingAccessibilityService.instance
-                                        if (a11y != null) {
-                                            val tetherIntent = Intent("android.settings.TETHER_SETTINGS").apply {
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            }
-                                            context.startActivity(tetherIntent)
-                                            delay(600)
-                                            a11y.toggleHotspotSwitch()
-                                            delay(500)
-                                            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                                                addCategory(Intent.CATEGORY_HOME)
-                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            }
-                                            context.startActivity(homeIntent)
-                                            isHotspotOn = targetState
-                                            Toast.makeText(context, "Hotspot Toggled!", Toast.LENGTH_SHORT).show()
-                                        } else {
-                                            Toast.makeText(context, "Error: ${res.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
-                                        }
+                        val targetState = !isHotspotOn
+                        scope.launch(Dispatchers.IO) {
+                            val res = ShizukuManager.setHotspotEnabled(context, targetState)
+                            withContext(Dispatchers.Main) {
+                                hasWriteSettings = ShizukuManager.hasWriteSettingsPermission(context)
+                                if (res.success) {
+                                    isHotspotOn = res.isActive
+                                    Toast.makeText(context, res.message, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                    if (res.needsWriteSettings) {
+                                        try {
+                                            context.startActivity(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
+                                            )
+                                        } catch (_: Exception) {}
                                     }
                                 }
                             }
@@ -445,32 +438,58 @@ fun DroidLinkApp(context: Context) {
                     .padding(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // Shizuku Row
+                    // Shizuku / Standalone System Control Row
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (!hasShizuku) ShizukuManager.requestShizukuPermission()
+                                if (!hasShizuku && isShizukuRunning) {
+                                    ShizukuManager.requestShizukuPermission()
+                                } else if (!hasWriteSettings) {
+                                    try {
+                                        Toast.makeText(context, "Enable 'Allow modifying system settings' for Shizuku-free Hotspot.", Toast.LENGTH_LONG).show()
+                                        context.startActivity(
+                                            Intent(
+                                                Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                                                Uri.parse("package:${context.packageName}")
+                                            )
+                                        )
+                                    } catch (_: Exception) {}
+                                } else {
+                                    Toast.makeText(context, "All features ready — works with or without Shizuku!", Toast.LENGTH_SHORT).show()
+                                }
                             },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Shizuku Shell Access",
+                                text = "Shizuku / System Access",
                                 color = palette.textPrimary,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = if (hasShizuku) "Authorized (Enables remote hotspot & ADB)" else if (isShizukuRunning) "Running • Tap to grant" else "Not running (Open Shizuku app)",
+                                text = when {
+                                    hasShizuku -> "Shizuku Active • Direct background Binder enabled"
+                                    hasWriteSettings && hasWriteSecure -> "Standalone Ready • All features work without Shizuku"
+                                    hasWriteSettings -> "Standalone Hotspot Ready • Optional Shizuku"
+                                    isShizukuRunning -> "Shizuku running • Tap to grant (or use System Settings)"
+                                    else -> "Optional • Tap to allow System Settings (no Shizuku)"
+                                },
                                 color = palette.textMuted,
                                 fontSize = 12.sp
                             )
                         }
                         Text(
-                            text = if (hasShizuku) "ACTIVE" else "GRANT",
-                            color = if (hasShizuku) palette.success else palette.primaryAccent,
+                            text = when {
+                                hasShizuku -> "ACTIVE"
+                                hasWriteSettings && hasWriteSecure -> "READY"
+                                hasWriteSettings -> "STANDALONE"
+                                isShizukuRunning -> "GRANT"
+                                else -> "ALLOW"
+                            },
+                            color = if (hasShizuku || hasWriteSettings) palette.success else palette.primaryAccent,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
@@ -484,26 +503,16 @@ fun DroidLinkApp(context: Context) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (!hasShizuku) {
-                                    if (isShizukuRunning) {
-                                        Toast.makeText(context, "Grant Shizuku permission first!", Toast.LENGTH_SHORT).show()
-                                        ShizukuManager.requestShizukuPermission()
-                                    } else {
-                                        Toast.makeText(context, "Opening Developer Options -> Wireless debugging", Toast.LENGTH_SHORT).show()
-                                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                                    }
-                                } else {
-                                    val turnOn = !wirelessAdbState.isWifiDebuggingOn
-                                    scope.launch(Dispatchers.IO) {
-                                        val res = ShizukuManager.setWirelessAdbEnabled(context, turnOn)
-                                        withContext(Dispatchers.Main) {
-                                            wirelessAdbState = res.state
-                                            Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
-                                            if (!res.success && turnOn) {
-                                                try {
-                                                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
-                                                } catch (_: Exception) {}
-                                            }
+                                val turnOn = !wirelessAdbState.isWifiDebuggingOn
+                                scope.launch(Dispatchers.IO) {
+                                    val res = ShizukuManager.setWirelessAdbEnabled(context, turnOn)
+                                    withContext(Dispatchers.Main) {
+                                        wirelessAdbState = res.state
+                                        Toast.makeText(context, res.message, Toast.LENGTH_LONG).show()
+                                        if (res.needsPermissionOrShizuku) {
+                                            try {
+                                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                                            } catch (_: Exception) {}
                                         }
                                     }
                                 }

@@ -1028,20 +1028,20 @@ namespace NothingLink
             string target = _connectedTarget;
             Log("Checking current Hotspot state...");
             var dump = await RunAdbAsync("-s " + target + " shell dumpsys tethering", 4000);
-            bool isOn = Regex.IsMatch(dump.Output, @"ap\d+\s+-\s+TetheredState");
+            bool isOn = Regex.IsMatch(dump.Output, @"(ap|softap|swlan)\d+\s+-\s+TetheredState");
 
-            await UnlockDeviceAsync(target);
-            Log(isOn ? "Turning Hotspot OFF..." : "Turning Hotspot ON...");
+            Log(isOn ? "Turning Hotspot OFF directly..." : "Turning Hotspot ON directly...");
+            string localAction = isOn ? "HOTSPOT_OFF" : "HOTSPOT_ON";
+            await RunAdbAsync("-s " + target + " shell appops set com.nothing.link.companion WRITE_SETTINGS allow", 3000);
+            await RunAdbAsync("-s " + target + " shell am start-foreground-service -n com.nothing.link.companion/.service.CloudService --es local_action " + localAction, 5000);
+            await Task.Delay(1200);
 
-            string actionCmd = isOn ? "disabled" : "enabled";
-            await RunAdbAsync("-s " + target + " shell cmd connectivity set-wifi-tethering " + actionCmd, 4000);
-            await Task.Delay(600);
-
-            // Re-verify, fallback to settings UI toggle if needed
+            // Re-verify silently; fallback to settings UI toggle only if companion isn't installed or carrier requires UI
             var verify = await RunAdbAsync("-s " + target + " shell dumpsys tethering", 4000);
-            bool nowOn = Regex.IsMatch(verify.Output, @"ap\d+\s+-\s+TetheredState");
+            bool nowOn = Regex.IsMatch(verify.Output, @"(ap|softap|swlan)\d+\s+-\s+TetheredState");
             if (nowOn == isOn)
             {
+                await UnlockDeviceAsync(target);
                 string uiCmd = "am start -a android.settings.TETHER_SETTINGS; sleep 0.6; input tap 948 1066; sleep 0.5; input keyevent 3";
                 await RunAdbAsync("-s " + target + " shell \"" + uiCmd + "\"", 8000);
             }
@@ -1120,6 +1120,8 @@ namespace NothingLink
             foreach (string pkg in new[] { "com.nothing.link.companion", "com.nothing.link.companion.debug" })
             {
                 await RunAdbAsync("-s " + target + " shell pm grant " + pkg + " android.permission.POST_NOTIFICATIONS");
+                await RunAdbAsync("-s " + target + " shell pm grant " + pkg + " android.permission.WRITE_SECURE_SETTINGS");
+                await RunAdbAsync("-s " + target + " shell appops set " + pkg + " WRITE_SETTINGS allow");
                 await RunAdbAsync("-s " + target + " shell pm grant " + pkg + " moe.shizuku.manager.permission.API_V23");
                 await RunAdbAsync("-s " + target + " shell dumpsys deviceidle whitelist +" + pkg);
             }

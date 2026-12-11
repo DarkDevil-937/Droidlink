@@ -725,6 +725,8 @@ namespace NothingLinkSetup
             foreach (string pkg in new[] { "com.nothing.link.companion", "com.nothing.link.companion.debug" })
             {
                 await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " android.permission.POST_NOTIFICATIONS");
+                await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " android.permission.WRITE_SECURE_SETTINGS");
+                await RunProcessAsync(_adbPath, "-s " + phoneId + " shell appops set " + pkg + " WRITE_SETTINGS allow");
                 await RunProcessAsync(_adbPath, "-s " + phoneId + " shell pm grant " + pkg + " moe.shizuku.manager.permission.API_V23");
                 await RunProcessAsync(_adbPath, "-s " + phoneId + " shell dumpsys deviceidle whitelist +" + pkg);
             }

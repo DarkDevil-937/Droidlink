@@ -28,6 +28,7 @@ class CloudService : Service() {
         private const val CHANNEL_ID = "nothing_link_cloud"
         private const val NOTIF_ID = 1001
         const val ACTION_RELOAD_AUTH = "com.nothing.link.companion.RELOAD_AUTH"
+        const val EXTRA_LOCAL_ACTION = "local_action"
 
         var currentDeviceId: String = "NL-F33E:7C0C:8465"
             private set
@@ -56,6 +57,23 @@ class CloudService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val localAction = intent?.getStringExtra(EXTRA_LOCAL_ACTION)
+        if (!localAction.isNullOrBlank()) {
+            scope.launch(Dispatchers.IO) {
+                when (localAction) {
+                    "HOTSPOT_ON" -> {
+                        val res = ShizukuManager.setHotspotEnabled(applicationContext, true)
+                        if (res.success) isHotspotActive = true
+                        Log.i(TAG, "Local hotspot ON -> ${res.success}: ${res.message}")
+                    }
+                    "HOTSPOT_OFF" -> {
+                        val res = ShizukuManager.setHotspotEnabled(applicationContext, false)
+                        if (res.success) isHotspotActive = false
+                        Log.i(TAG, "Local hotspot OFF -> ${res.success}: ${res.message}")
+                    }
+                }
+            }
+        }
         startCloudSync()
         return START_STICKY
     }
@@ -180,8 +198,9 @@ class CloudService : Service() {
             while (isActive) {
                 val (transport, ip) = getNetworkInfo()
                 if (ShizukuManager.hasShizukuPermission()) {
-                    isHotspotActive = ShizukuManager.isHotspotCurrentlyActive()
+                    ShizukuManager.ensureSelfPermissionsViaShizuku(this@CloudService)
                 }
+                isHotspotActive = ShizukuManager.isHotspotCurrentlyActive(this@CloudService)
                 try {
                     val presenceData = hashMapOf(
                         "deviceId" to currentDeviceId,
@@ -224,50 +243,31 @@ class CloudService : Service() {
                 when (action) {
                     "ENABLE_HOTSPOT", "HOTSPOT_ON" -> {
                         Log.i(TAG, "Executing Remote Hotspot Activation...")
-                        var success = false
-                        if (ShizukuManager.hasShizukuPermission()) {
-                            val result = ShizukuManager.setHotspotEnabled(true)
-                            success = result.isSuccess
-                        }
-                        if (!success) {
-                            Log.i(TAG, "Shizuku not active. Using Tether Settings intent & A11y fallback...")
-                            try {
-                                val intent = Intent("android.settings.TETHER_SETTINGS").apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                applicationContext.startActivity(intent)
-                                scope.launch {
-                                    delay(600)
-                                    NothingAccessibilityService.instance?.toggleHotspotSwitch()
-                                    delay(500)
-                                    val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                                        addCategory(Intent.CATEGORY_HOME)
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    }
-                                    applicationContext.startActivity(homeIntent)
-                                }
-                                success = true
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Fallback hotspot activation error: ${e.message}")
+                        scope.launch(Dispatchers.IO) {
+                            val res = ShizukuManager.setHotspotEnabled(applicationContext, true)
+                            if (res.success) {
+                                isHotspotActive = true
+                                Log.i(TAG, "Hotspot turned ON (${res.message})")
+                            } else {
+                                Log.w(TAG, "Hotspot ON failed: ${res.message}")
                             }
-                        }
-                        if (success) {
-                            isHotspotActive = true
-                            Log.i(TAG, "Hotspot turned ON successfully!")
                         }
                     }
                     "DISABLE_HOTSPOT", "HOTSPOT_OFF" -> {
-                        if (ShizukuManager.hasShizukuPermission()) {
-                            val result = ShizukuManager.setHotspotEnabled(false)
-                            if (result.isSuccess) {
+                        Log.i(TAG, "Executing Remote Hotspot Deactivation...")
+                        scope.launch(Dispatchers.IO) {
+                            val res = ShizukuManager.setHotspotEnabled(applicationContext, false)
+                            if (res.success) {
                                 isHotspotActive = false
-                                Log.i(TAG, "Hotspot turned OFF successfully!")
+                                Log.i(TAG, "Hotspot turned OFF (${res.message})")
+                            } else {
+                                Log.w(TAG, "Hotspot OFF failed: ${res.message}")
                             }
                         }
                     }
                     "ENABLE_ADB_5555" -> {
-                        if (ShizukuManager.hasShizukuPermission()) {
-                            ShizukuManager.enableAdbTcpip()
+                        scope.launch(Dispatchers.IO) {
+                            ShizukuManager.enableAdbTcpip(applicationContext)
                         }
                     }
                     "UNLOCK_PHONE" -> {

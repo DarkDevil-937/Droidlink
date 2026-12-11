@@ -6,6 +6,14 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+
+    <!-- Direct Hotspot & Wireless Debugging Without Shizuku -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Foreground Services & System Power -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -39,11 +47,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Background Cloud Sync & Remote Hotspot Command Listener -->
+        <!-- Background Cloud Sync & Remote Hotspot Command Listener (Shell/ADB/WRITE_SECURE_SETTINGS only) -->
         <service
             android:name=".service.CloudService"
             android:enabled="true"
-            android:exported="false"
+            android:exported="true"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
             android:foregroundServiceType="dataSync" />
 
         <!-- WebRTC Cross-Network ADB Tunnel Service -->

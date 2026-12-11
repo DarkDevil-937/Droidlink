@@ -21,7 +21,7 @@ android {
         applicationId = "com.nothing.link.companion"
         minSdk = 31
         targetSdk = 35
-        versionCode = 28
+        versionCode = 31
         versionName = "4.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
