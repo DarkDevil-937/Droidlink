@@ -27,7 +27,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android-companion
-        run: gradle assembleRelease --no-daemon --stacktrace
+        run: gradle assembleRelease --no-daemon --console=plain
 
       - name: Align and sign
         working-directory: android-companion
