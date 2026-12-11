@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
             if (intent?.action != ScreenCaptureService.ACTION_READY) return
             val permission = pendingCaptureIntent ?: return
             try {
-                Log.d(TAG, "MediaProjection service ready; attaching host video track")
+                Log.i(TAG, "MediaProjection service ready; attaching host video track")
                 val capture = captureSettings()
                 hostRtc.startScreenShare(permission, capture.first, capture.second, capture.third, qualityPreset)
                 captureStatus = "WebRTC screen share started"
@@ -694,7 +694,7 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable private fun VideoScreen() {
-        LaunchedEffect(Unit) { Log.d(TAG, "JOIN_ACTIVE_SESSION_SHOWN") }
+        LaunchedEffect(Unit) { Log.i(TAG, "JOIN_ACTIVE_SESSION_SHOWN") }
         Box(Modifier.fillMaxSize()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -703,9 +703,9 @@ class MainActivity : ComponentActivity() {
                         releasedRenderers.remove(this)
                         setZOrderMediaOverlay(false); setZOrderOnTop(false)
                         init(clientRtc.eglContext(), object : RendererCommon.RendererEvents {
-                            override fun onFirstFrameRendered() { Log.d(TAG, "FIRST REMOTE FRAME RENDERED"); runOnUiThread { clientStatus = "Connected - video playing" } }
+                            override fun onFirstFrameRendered() { Log.i(TAG, "FIRST REMOTE FRAME RENDERED"); runOnUiThread { clientStatus = "Connected - video playing" } }
                             override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
-                                Log.d(TAG, "Remote video frame size: ${width}x$height rotation=$rotation")
+                                Log.i(TAG, "Remote video frame size: ${width}x$height rotation=$rotation")
                                 runOnUiThread {
                                     val rendered = "${width}×${height}"
                                     betaDiagnostics = betaDiagnostics.copy(resolution = rendered, renderedResolution = rendered)
@@ -1247,8 +1247,8 @@ class MainActivity : ComponentActivity() {
         rendererTrack?.let { old -> try { old.removeSink(view) } catch (_: Exception) {} }
         track.setEnabled(true)
         track.addSink(view); renderer = view; rendererTrack = track
-        Log.d(TAG, "JOIN_VIDEO_SINK_ATTACHED: trackId=${track.id()} renderer=${System.identityHashCode(view)}")
-        Log.d(TAG, "REMOTE VIDEO SINK ATTACHED: trackId=${track.id()} enabled=${track.enabled()} renderer=${System.identityHashCode(view)}")
+        Log.i(TAG, "JOIN_VIDEO_SINK_ATTACHED: trackId=${track.id()} renderer=${System.identityHashCode(view)}")
+        Log.i(TAG, "REMOTE VIDEO SINK ATTACHED: trackId=${track.id()} enabled=${track.enabled()} renderer=${System.identityHashCode(view)}")
     }
 
     private fun releaseRenderer(view: SurfaceViewRenderer, reason: String) {

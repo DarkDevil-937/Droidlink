@@ -138,7 +138,7 @@ class WebRtcManager(private val context: Context) {
             Logging.enableLogToDebugOutput(Logging.Severity.LS_INFO)
             Log.d(TAG, "VIDEO_RECEIVE_LOW_LATENCY_CONFIG: minPlayoutMs=0 maxPlayoutMs=${StreamingLatencyPolicy.RECEIVE_PLAYOUT_MAX_MS} minDecodePacingMs=${StreamingLatencyPolicy.RECEIVE_MIN_DECODE_PACING_MS} maxDecodeQueueFrames=${StreamingLatencyPolicy.RECEIVE_MAX_DECODE_QUEUE_FRAMES} jitterBuffer=enabled")
             logH264CodecCapabilities()
-            Log.d(TAG, "GAMING_PLAYOUT_MODE: avSync=false videoStream=$VIDEO_STREAM_ID audioStream=$AUDIO_STREAM_ID reason=prevent_audio_playout_buffer_from_raising_video_minimum")
+            Log.i(TAG, "GAMING_PLAYOUT_MODE: avSync=false videoStream=$VIDEO_STREAM_ID audioStream=$AUDIO_STREAM_ID reason=prevent_audio_playout_buffer_from_raising_video_minimum")
             audioStreaming.onStatus = { status ->
                 Log.d(TAG, status)
                 onAudioStatus?.invoke(status)
@@ -598,9 +598,9 @@ class WebRtcManager(private val context: Context) {
             else -> "UNKNOWN"
         }
         if (pair != null) Log.d(TAG, "SELECTED ICE CANDIDATE PAIR: route=$route pair=$pairText local=${candidateAddress(local)} remote=${candidateAddress(remote)}")
-        if (codec != "unknown") Log.d(TAG, "SELECTED VIDEO CODEC: $codec encoder=${encoderImplementation ?: "unknown"} decoder=${decoderImplementation ?: "unknown"}")
+        if (codec != "unknown") Log.i(TAG, "SELECTED VIDEO CODEC: $codec encoder=${encoderImplementation ?: "unknown"} decoder=${decoderImplementation ?: "unknown"}")
         Log.d(TAG, "VIDEO_ENCODER_IMPLEMENTATION: ${encoderImplementation ?: "unknown"} type=${codecImplementationType(encoderImplementation)}")
-        Log.d(TAG, "VIDEO_DECODER_IMPLEMENTATION: ${decoderImplementation ?: "unknown"} type=${codecImplementationType(decoderImplementation)}")
+        Log.i(TAG, "VIDEO_DECODER_IMPLEMENTATION: ${decoderImplementation ?: "unknown"} type=${codecImplementationType(decoderImplementation)}")
         if (hasOutboundVideo) adaptVideoIfNeeded(now, encodedFps, encodeTimeMs, qualityLimitationReason, rttMs, jitterMs, recentLossPercent = recentPacketLossPercent, availableSendBps = availableSendBps)
         val bitrate = if (hasInboundVideo) receiveBitrate else sendBitrate
         val encodedResolution = if (encodedWidth != null && encodedHeight != null) "${encodedWidth}×${encodedHeight}" else null
@@ -677,7 +677,7 @@ class WebRtcManager(private val context: Context) {
         Log.d(TAG, "WEBRTC STATS: VIDEO BITRATE target=${reportedTargetBitrateBps ?: configuredVideoMaxBitrateBps} send=${sendBitrate ?: "unavailable"} receive=${receiveBitrate ?: "unavailable"} available=${if (hasOutboundVideo) format(availableSendBps) else "not-local-video"} PACKET LOSS total=$packetsLost recentPercent=${format(recentPacketLossPercent)} RTT_MS=${format(rttMs)} JITTER_MS=${format(jitterMs)}")
         Log.d(TAG, "VIDEO_RESOLUTION_PIPELINE: capture=${diagnostics.captureResolution} encoded=${encodedResolution ?: "unavailable"} decoded=${decodedResolution ?: "unavailable"} rendered=${diagnostics.renderedResolution}")
         Log.d(TAG, "VIDEO_FRAME_PIPELINE: captureFps=${format(diagnostics.captureFps)} encodedFps=${format(encodedFps)} receivedFps=${format(receivedFps)} decodedFps=${format(decodedFps)} renderedFps=${format(renderedFps)} framesCaptured=$framesCaptured encoded=$framesEncoded received=$framesReceived decoded=$framesDecoded rendered=${if (hasFramesRenderedStat) framesRendered else "unavailable"}")
-        Log.d(TAG, "VIDEO_CODEC_DIAGNOSTICS: codec=$codec encoder=${encoderImplementation ?: "unknown"}/${codecImplementationType(encoderImplementation)} decoder=${decoderImplementation ?: "unknown"}/${codecImplementationType(decoderImplementation)} qualityLimitation=${qualityLimitationReason ?: "unavailable"}")
+        Log.i(TAG, "VIDEO_CODEC_DIAGNOSTICS: codec=$codec encoder=${encoderImplementation ?: "unknown"}/${codecImplementationType(encoderImplementation)} decoder=${decoderImplementation ?: "unknown"}/${codecImplementationType(decoderImplementation)} qualityLimitation=${qualityLimitationReason ?: "unavailable"}")
         Log.d(TAG, "VIDEO_RTCP_DIAGNOSTICS: keyFramesEncoded=$keyFramesEncoded keyFramesDecoded=$keyFramesDecoded nack=$nackCount pli=$pliCount fir=$firCount")
         Log.d(TAG, "VIDEO_ENCODE_FPS: ${format(encodedFps)}")
         Log.d(TAG, "VIDEO_ENCODE_TIME: intervalAvgMs=${format(encodeTimeMs)}")
@@ -734,7 +734,7 @@ class WebRtcManager(private val context: Context) {
             val lowLatency = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 capabilities?.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency) == true
             val api29 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-            Log.d(TAG, "VIDEO_DECODER_CAPABILITY: name=${codec.name} hardware=${if (api29) codec.isHardwareAccelerated else "n/a"} software=${if (api29) codec.isSoftwareOnly else "n/a"} vendor=${if (api29) codec.isVendor else "n/a"} h264=true androidLowLatencyFeature=$lowLatency")
+            Log.i(TAG, "VIDEO_DECODER_CAPABILITY: name=${codec.name} hardware=${if (api29) codec.isHardwareAccelerated else "n/a"} software=${if (api29) codec.isSoftwareOnly else "n/a"} vendor=${if (api29) codec.isVendor else "n/a"} h264=true androidLowLatencyFeature=$lowLatency")
         }
         Log.d(TAG, "VIDEO_DECODER_LOW_LATENCY_POLICY: nativeWebRtcDecoder=true zeroPlayoutDelay=true maxDecodeQueueFrames=${StreamingLatencyPolicy.RECEIVE_MAX_DECODE_QUEUE_FRAMES} mediaFormatOverride=false reason=WebRTC decoder factory does not expose per-codec MediaFormat configuration")
     }
@@ -793,7 +793,7 @@ class WebRtcManager(private val context: Context) {
                 val queued = synchronized(lock) { remoteDescriptionSet = true; pendingCandidates.toList().also { pendingCandidates.clear() } }
                 Log.d(TAG, "Remote description set: $type; applying ${queued.size} queued ICE candidates")
                 sdp.lineSequence().filter { it.startsWith("m=") || it.startsWith("a=rtpmap") || it.startsWith("a=fmtp") }
-                    .forEach { Log.d(TAG, "REMOTE_SDP: $it") }
+                    .forEach { Log.i(TAG, "REMOTE_SDP: $it") }
                 logVideoTransceivers("remote $type")
                 queued.forEach(::applyCandidate); onSuccess()
             }
@@ -894,8 +894,8 @@ class WebRtcManager(private val context: Context) {
         val real = screenSource!!.capturerObserver
         var frames = 0
         val debug = object : CapturerObserver {
-            override fun onCapturerStarted(success: Boolean) { Log.d(TAG, "Screen capturer started: $success"); real.onCapturerStarted(success) }
-            override fun onCapturerStopped() { Log.d(TAG, "Screen capturer stopped"); real.onCapturerStopped() }
+            override fun onCapturerStarted(success: Boolean) { Log.i(TAG, "Screen capturer started: $success"); real.onCapturerStarted(success) }
+            override fun onCapturerStopped() { Log.i(TAG, "Screen capturer stopped"); real.onCapturerStopped() }
             override fun onFrameCaptured(frame: VideoFrame) {
                 frames++
                 captureWindowFrames++
@@ -906,11 +906,11 @@ class WebRtcManager(private val context: Context) {
                 if (now != 0L && now - captureWindowStartMs >= 5_000L) {
                     val captureFps = captureWindowFrames * 1_000.0 / (now - captureWindowStartMs)
                     updateDiagnostics { copy(captureFps = captureFps) }
-                    Log.d(TAG, "VIDEO_CAPTURE_FPS: ${format(captureFps)}")
+                    Log.i(TAG, "VIDEO_CAPTURE_FPS: ${format(captureFps)}")
                     captureWindowStartMs = now; captureWindowFrames = 0
                 }
                 if (frames == 1) {
-                    Log.d(TAG, "First host video frame captured: ${frame.buffer.width}x${frame.buffer.height}")
+                    Log.i(TAG, "First host video frame captured: ${frame.buffer.width}x${frame.buffer.height}")
                     updateDiagnostics { copy(resolution = "${frame.buffer.width}×${frame.buffer.height}") }
                 }
                 real.onFrameCaptured(frame)
