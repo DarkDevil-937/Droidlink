@@ -732,7 +732,8 @@ class WebRtcManager(private val context: Context) {
             val capabilities = runCatching { codec.getCapabilitiesForType("video/avc") }.getOrNull()
             val lowLatency = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 capabilities?.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency) == true
-            Log.d(TAG, "VIDEO_DECODER_CAPABILITY: name=${codec.name} hardware=${codec.isHardwareAccelerated} software=${codec.isSoftwareOnly} vendor=${codec.isVendor} h264=true androidLowLatencyFeature=$lowLatency")
+            val api29 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            Log.d(TAG, "VIDEO_DECODER_CAPABILITY: name=${codec.name} hardware=${if (api29) codec.isHardwareAccelerated else "n/a"} software=${if (api29) codec.isSoftwareOnly else "n/a"} vendor=${if (api29) codec.isVendor else "n/a"} h264=true androidLowLatencyFeature=$lowLatency")
         }
         Log.d(TAG, "VIDEO_DECODER_LOW_LATENCY_POLICY: nativeWebRtcDecoder=true zeroPlayoutDelay=true maxDecodeQueueFrames=${StreamingLatencyPolicy.RECEIVE_MAX_DECODE_QUEUE_FRAMES} mediaFormatOverride=false reason=WebRTC decoder factory does not expose per-codec MediaFormat configuration")
     }
