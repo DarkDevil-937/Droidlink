@@ -77,6 +77,10 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val TAG = "DroidLink"
         private val ACCENT_COLORS = setOf("Red", "Blue", "Green", "Yellow", "Purple")
+        private val MIRROR_RESOLUTIONS = listOf("1080p", "1600", "720p")
+        private const val MIRROR_LONG_EDGE_1080P = 1920.0
+        private const val MIRROR_LONG_EDGE_1600 = 1600.0
+        private const val MIRROR_LONG_EDGE_720P = 1280.0
     }
 
     private class RemoteInputSession(val playerSlot: Int) {
@@ -130,6 +134,7 @@ class MainActivity : ComponentActivity() {
     private var showIntroAnimation by mutableStateOf(true)
     private var keepScreenAwake by mutableStateOf(true)
     private var qualityPreset by mutableStateOf("Auto")
+    private var mirrorResolution by mutableStateOf("1080p")
     private var animatedBackground by mutableStateOf(true)
     private var hapticFeedback by mutableStateOf(true)
     private var uiSoundEffects by mutableStateOf(true)
@@ -375,6 +380,8 @@ class MainActivity : ComponentActivity() {
             if (preferences.getString("quality", "Auto") != qualityPreset) {
                 preferences.edit().putString("quality", qualityPreset).apply()
             }
+            mirrorResolution = preferences.getString("mirror_res", "1080p")
+                ?.takeIf { it in MIRROR_RESOLUTIONS } ?: "1080p"
             animatedBackground = preferences.getBoolean("animated_background", true)
             hapticFeedback = preferences.getBoolean("haptics", true)
             uiSoundEffects = preferences.getBoolean("ui_sounds", true)
@@ -995,7 +1002,17 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS target"; "Balanced" -> "720p / Auto FPS"; else -> "Native up to 1080p / 60 FPS" })
+                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS target"; "Balanced" -> "720p / Auto FPS"; else -> "$mirrorResolution long edge / 60 FPS target" })
+                Text("Mirror resolution", color = mutedText)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MIRROR_RESOLUTIONS.forEach { res ->
+                        FilterChip(selected = mirrorResolution == res, onClick = {
+                            mirrorResolution = res
+                            getSharedPreferences("droid_link_ui", MODE_PRIVATE).edit().putString("mirror_res", res).apply()
+                        }, label = { Text(res, fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    }
+                }
+                SettingInfo("Sharpness vs smoothness", "1080p is sharpest; 1600 or 720p holds a higher frame rate on slower phones")
                 SettingInfo("Bitrate", "Automatic WebRTC adaptation")
             }
             SettingSection("AUDIO") {
@@ -2248,13 +2265,18 @@ class MainActivity : ComponentActivity() {
         // Auto mirrors the panel 1:1 with the TV (up to 1920 on the long edge) so the Stick
         // does not have to upscale a 720p-class capture. Low Latency/Balanced stay at 1280
         // long edge where the bitrate budget and frame pacing matter more than sharpness.
-        val targetLongEdge = if (qualityPreset == "Auto") 1920.0 else 1280.0
+        val requestedLongEdge = when (mirrorResolution) {
+            "1600" -> MIRROR_LONG_EDGE_1600
+            "720p" -> MIRROR_LONG_EDGE_720P
+            else -> MIRROR_LONG_EDGE_1080P
+        }
+        val targetLongEdge = if (qualityPreset == "Low Latency" || qualityPreset == "Balanced") MIRROR_LONG_EDGE_720P else requestedLongEdge
         val scale = minOf(1.0, targetLongEdge / maxOf(sourceWidth, sourceHeight))
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val refreshRate = currentRefreshRate()
         val fps = when (qualityPreset) { "Balanced" -> 30; else -> if (refreshRate >= 50f) 60 else 30 }
-        Log.d(TAG, "Capture profile selected: preset=$qualityPreset ${width}x$height@$fps source=${sourceWidth}x$sourceHeight refreshRate=$refreshRate")
+        Log.d(TAG, "Capture profile selected: preset=$qualityPreset mirror=$mirrorResolution longEdge=$targetLongEdge ${width}x$height@$fps source=${sourceWidth}x$sourceHeight refreshRate=$refreshRate")
         return Triple(width, height, fps)
     }
 
