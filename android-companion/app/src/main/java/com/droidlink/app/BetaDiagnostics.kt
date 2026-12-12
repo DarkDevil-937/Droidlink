@@ -234,11 +234,16 @@ object VideoQualityPolicy {
 object StreamingLatencyPolicy {
     const val RECEIVE_PLAYOUT_MAX_MS = 60
     const val RECEIVE_MIN_DECODE_PACING_MS = 4
-    const val RECEIVE_MAX_DECODE_QUEUE_FRAMES = 1
+    // A 1-frame decode queue drops every frame the decoder is still busy with. Each drop breaks
+    // the H.264 reference chain, so the decoder keeps painting motion-compensated predictions
+    // against stale references: measured as "everything is doubled" ghosting plus PLI/keyframe
+    // storms that collapse quality. 4 frames tolerates ~70-90 ms of decoder lag at 45-60 fps
+    // and costs nothing when the decoder keeps up (the queue stays empty).
+    const val RECEIVE_MAX_DECODE_QUEUE_FRAMES = 4
     const val RECEIVE_FIELD_TRIALS =
         "WebRTC-ForcePlayoutDelay/min_ms:0,max_ms:60/" +
             "WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:60/" +
-            "WebRTC-ZeroPlayoutDelay/min_pacing:4ms,max_decode_queue_size:1/"
+            "WebRTC-ZeroPlayoutDelay/min_pacing:4ms,max_decode_queue_size:4/"
 }
 
 object StreamingPresetPolicy {
