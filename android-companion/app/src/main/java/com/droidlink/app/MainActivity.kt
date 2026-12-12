@@ -757,11 +757,14 @@ class MainActivity : ComponentActivity() {
                         })
                         setEnableHardwareScaler(false); disableFpsReduction(); setScalingType(if (videoFit == "fill") RendererCommon.ScalingType.SCALE_ASPECT_FILL else RendererCommon.ScalingType.SCALE_ASPECT_FIT); setMirror(false)
                         renderer = this
-                        Log.d(TAG, "JOIN_RENDERER_CREATED: renderer=${System.identityHashCode(this)} hardwareScaler=false layout=fillMaxSize aspectFit=true")
+                        Log.d(TAG, "JOIN_RENDERER_CREATED: renderer=${System.identityHashCode(this)} hardwareScaler=false layout=fillMaxSize videoFit=$videoFit")
                         remoteTrack?.let { attachTrack(this, it) }
                     }
                 },
-                update = { view -> remoteTrack?.let { if (renderer !== view || rendererTrack !== it) attachTrack(view, it) } },
+                update = { view ->
+                    view.setScalingType(if (videoFit == "fill") RendererCommon.ScalingType.SCALE_ASPECT_FILL else RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+                    remoteTrack?.let { if (renderer !== view || rendererTrack !== it) attachTrack(view, it) }
+                },
                 onRelease = { view -> releaseRenderer(view, "AndroidView onRelease") }
             )
             if (remoteTrack == null) Text(clientStatus, modifier = Modifier.align(Alignment.Center))
