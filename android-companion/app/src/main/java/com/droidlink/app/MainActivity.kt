@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
     private var keepScreenAwake by mutableStateOf(true)
     private var qualityPreset by mutableStateOf("Auto")
     private var mirrorResolution by mutableStateOf("1080p")
+    private var videoFit by mutableStateOf("fit")
     private var animatedBackground by mutableStateOf(true)
     private var hapticFeedback by mutableStateOf(true)
     private var uiSoundEffects by mutableStateOf(true)
@@ -382,6 +383,7 @@ class MainActivity : ComponentActivity() {
             }
             mirrorResolution = preferences.getString("mirror_res", "1080p")
                 ?.takeIf { it in MIRROR_RESOLUTIONS } ?: "1080p"
+            videoFit = preferences.getString("video_fit", "fit") ?: "fit"
             animatedBackground = preferences.getBoolean("animated_background", true)
             hapticFeedback = preferences.getBoolean("haptics", true)
             uiSoundEffects = preferences.getBoolean("ui_sounds", true)
@@ -753,7 +755,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         })
-                        setEnableHardwareScaler(false); disableFpsReduction(); setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); setMirror(false)
+                        setEnableHardwareScaler(false); disableFpsReduction(); setScalingType(if (videoFit == "fill") RendererCommon.ScalingType.SCALE_ASPECT_FILL else RendererCommon.ScalingType.SCALE_ASPECT_FIT); setMirror(false)
                         renderer = this
                         Log.d(TAG, "JOIN_RENDERER_CREATED: renderer=${System.identityHashCode(this)} hardwareScaler=false layout=fillMaxSize aspectFit=true")
                         remoteTrack?.let { attachTrack(this, it) }
@@ -1013,6 +1015,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 SettingInfo("Sharpness vs smoothness", "1080p is sharpest; 1600 or 720p holds a higher frame rate on slower phones")
+                Text("TV screen fit", color = mutedText)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("fit", "fill").forEach { mode ->
+                        FilterChip(selected = videoFit == mode, onClick = {
+                            videoFit = mode
+                            getSharedPreferences("droid_link_ui", MODE_PRIVATE).edit().putString("video_fit", mode).apply()
+                        }, label = { Text(if (mode == "fit") "Fit (whole screen)" else "Fill (crop edges)", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
+                    }
+                }
                 SettingInfo("Bitrate", "Automatic WebRTC adaptation")
             }
             SettingSection("AUDIO") {

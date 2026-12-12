@@ -20,10 +20,33 @@ class ScreenCaptureService : Service() {
             "com.droidlink.app.MEDIA_PROJECTION_SERVICE_READY"
     }
 
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
     override fun onCreate() {
         super.onCreate()
 
         createNotificationChannel()
+        // Keep the CPU and the WiFi radio awake while hosting: without these the OS can
+        // suspend the capture pipeline for seconds, which showed up as stream freezes.
+        val power = getSystemService(POWER_SERVICE) as android.os.PowerManager
+        wakeLock = power.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "DroidLink:capture").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+        val wifi = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+        wifiLock = wifi.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "DroidLink:wifi").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    override fun onDestroy() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wifiLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        wifiLock = null
+        super.onDestroy()
     }
 
     override fun onStartCommand(
