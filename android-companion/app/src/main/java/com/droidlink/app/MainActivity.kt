@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.AnimatedVisibility
@@ -684,25 +685,18 @@ class MainActivity : ComponentActivity() {
             listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CLR").chunked(3).forEach { keyRow ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     keyRow.forEach { key ->
-                        val view = LocalView.current
-                        Button(
-                            onClick = {
-                                uiFeedback(view)
-                                when (key) {
-                                    "DEL" -> onCode(code.dropLast(1))
-                                    "CLR" -> onCode("")
-                                    else -> if (code.length < 6) onCode(code + key)
-                                }
-                            },
-                            enabled = !sessionStarting,
-                            modifier = Modifier.weight(1f).height(40.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (key.length == 1) Color(0xFF141A14) else Color(0xFF1E241E),
-                                contentColor = if (key.length == 1) Color.White else neonGreen,
-                                disabledContainerColor = Color(0xFF1A1F1A)
-                            )
-                        ) { Text(if (key == "CLR") "CLEAR" else key, fontWeight = FontWeight.Black, fontSize = if (key.length == 1) 20.sp else 12.sp) }
+                        PadKey(
+                            modifier = Modifier.weight(1f),
+                            label = if (key == "CLR") "CLEAR" else key,
+                            accent = key.length > 1,
+                            enabled = !sessionStarting
+                        ) {
+                            when (key) {
+                                "DEL" -> onCode(code.dropLast(1))
+                                "CLR" -> onCode("")
+                                else -> if (code.length < 6) onCode(code + key)
+                            }
+                        }
                     }
                 }
             }
@@ -1055,9 +1049,32 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun NeonButton(label: String, filled: Boolean = true, enabled: Boolean = true, onClick: () -> Unit) {
         val view = LocalView.current
-        Button(onClick = { uiFeedback(view); onClick() }, enabled = enabled, modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(12.dp),
+        var focused by remember { mutableStateOf(false) }
+        Button(onClick = { uiFeedback(view); onClick() }, enabled = enabled,
+            modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth().heightIn(min = 56.dp)
+                .onFocusChanged { focused = it.isFocused }
+                .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(12.dp)),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = if (filled) neonGreen else panelBlack, contentColor = if (filled) Color.Black else neonGreen, disabledContainerColor = Color(0xFF263026)),
             border = if (filled) null else androidx.compose.foundation.BorderStroke(1.dp, neonGreen)) { Text(label, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp) }
+    }
+
+    @Composable private fun PadKey(modifier: Modifier, label: String, accent: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+        val view = LocalView.current
+        var focused by remember { mutableStateOf(false) }
+        Button(
+            onClick = { uiFeedback(view); onClick() },
+            enabled = enabled,
+            modifier = modifier.height(40.dp).onFocusChanged { focused = it.isFocused }
+                .border(if (focused) 2.dp else 0.dp, if (focused) neonGreen else Color.Transparent, RoundedCornerShape(10.dp)),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (accent) Color(0xFF1E241E) else Color(0xFF141A14),
+                contentColor = if (accent) neonGreen else Color.White,
+                disabledContainerColor = Color(0xFF1A1F1A)
+            ),
+            contentPadding = PaddingValues(0.dp)
+        ) { Text(label, fontWeight = FontWeight.Black, fontSize = if (label.length == 1) 20.sp else 12.sp) }
     }
 
     @Composable private fun MainActionButton(label: String, detail: String, filled: Boolean = true, onClick: () -> Unit) {
