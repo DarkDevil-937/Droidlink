@@ -977,21 +977,22 @@ class WebRtcManager(private val context: Context) {
 
     private fun configureVideoSender(sender: RtpSender, profile: String, fps: Int) {
         val lowLatency = profile == "Low Latency"
-        val startBitrate = if (lowLatency) 4_000_000 else 12_000_000
-        val maxBitrate = if (lowLatency) 6_000_000 else 25_000_000
+        val startBitrate = if (lowLatency) 8_000_000 else 20_000_000
+        val maxBitrate = if (lowLatency) 10_000_000 else 25_000_000
+        val minBitrate = if (lowLatency) 6_000_000 else 16_000_000
         val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
         parameters.encodings.forEach { encoding ->
             encoding.active = true
-            encoding.minBitrateBps = 150_000
+            encoding.minBitrateBps = minBitrate
             encoding.maxBitrateBps = maxBitrate
             encoding.maxFramerate = fps
             encoding.scaleResolutionDownBy = 1.0
             encoding.bitratePriority = 2.0
         }
         val parametersSet = sender.setParameters(parameters)
-        val bitrateSet = peer?.setBitrate(150_000, startBitrate, maxBitrate) == true
+        val bitrateSet = peer?.setBitrate(minBitrate, startBitrate, maxBitrate) == true
         configuredVideoMaxBitrateBps = maxBitrate
         degradationPreferenceName = degradationPreference.name
         videoAdaptationReason = "Full quality"
@@ -1002,7 +1003,7 @@ class WebRtcManager(private val context: Context) {
                 degradationPreference = degradationPreferenceName
             )
         }
-        Log.d(TAG, "VIDEO_SENDER_CONFIG: profile=$profile parametersSet=$parametersSet bitrateSet=$bitrateSet startBitrate=$startBitrate maxBitrate=$maxBitrate fps=$fps scale=1.0 degradation=$degradationPreferenceName dataChannelsUnchanged=true")
+        Log.d(TAG, "VIDEO_SENDER_CONFIG: profile=$profile parametersSet=$parametersSet bitrateSet=$bitrateSet startBitrate=$startBitrate maxBitrate=$maxBitrate minBitrate=$minBitrate fps=$fps scale=1.0 degradation=$degradationPreferenceName dataChannelsUnchanged=true")
     }
 
     private fun adaptVideoIfNeeded(
@@ -1077,12 +1078,14 @@ class WebRtcManager(private val context: Context) {
         val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
+        val minBitrate = if (adaptiveProfile == "Low Latency") 6_000_000 else 16_000_000
         // When this manager owns the source, adapt before encoding so obsolete frames are
         // discarded by WebRTC's VideoSource adapter instead of reaching MediaCodec. Managers
         // that attach shared host media do not own the source and retain the sender-side scale.
         val adaptBeforeEncoder = screenSource != null
         parameters.encodings.forEach {
             it.maxBitrateBps = target.maxBitrateBps
+            it.minBitrateBps = minBitrate
             it.maxFramerate = target.maxFps
             it.scaleResolutionDownBy = if (adaptBeforeEncoder) 1.0 else target.scaleResolutionDownBy
         }
