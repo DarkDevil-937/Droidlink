@@ -158,8 +158,8 @@ object VideoQualityPolicy {
         0 -> VideoAdaptationTarget(25_000_000, baseFps, 1.0, 6_000_000.0)
         1 -> VideoAdaptationTarget(20_000_000, baseFps, 1.0, 5_500_000.0)
         2 -> VideoAdaptationTarget(16_000_000, baseFps, 1.0, 4_500_000.0)
-        3 -> VideoAdaptationTarget(12_000_000, baseFps, 4.0 / 3.0, 3_500_000.0)
-        else -> VideoAdaptationTarget(10_000_000, baseFps, 3.0 / 2.0, 2_500_000.0)
+        3 -> VideoAdaptationTarget(12_000_000, baseFps, 1.0, 3_500_000.0)
+        else -> VideoAdaptationTarget(10_000_000, baseFps, 1.0, 2_500_000.0)
     }
 
     fun lowLatencyTarget(baseFps: Int, level: Int): VideoAdaptationTarget = when (level.coerceIn(0, 3)) {

@@ -978,7 +978,7 @@ class WebRtcManager(private val context: Context) {
         val lowLatency = profile == "Low Latency"
         val startBitrate = if (lowLatency) 4_000_000 else 12_000_000
         val maxBitrate = if (lowLatency) 6_000_000 else 25_000_000
-        val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+        val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
         parameters.encodings.forEach { encoding ->
@@ -1073,7 +1073,7 @@ class WebRtcManager(private val context: Context) {
         } else {
             VideoQualityPolicy.lowLatencyTarget(baseCaptureFps, adaptationLevel)
         }
-        val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+        val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
         // When this manager owns the source, adapt before encoding so obsolete frames are
