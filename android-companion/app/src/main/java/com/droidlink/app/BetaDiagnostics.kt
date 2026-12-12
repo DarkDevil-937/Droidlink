@@ -155,11 +155,11 @@ object VideoQualityPolicy {
     // A mirror must keep its frame rate: dropping 60 -> 45 -> 30 is far more visible than a
     // softer frame, so every level holds the requested fps and gives up bitrate/resolution.
     fun autoTarget(baseFps: Int, level: Int): VideoAdaptationTarget = when (level.coerceIn(0, MAX_AUTO_LEVEL)) {
-        0 -> VideoAdaptationTarget(16_000_000, baseFps, 1.0, 6_000_000.0)
-        1 -> VideoAdaptationTarget(13_000_000, baseFps, 1.0, 5_500_000.0)
-        2 -> VideoAdaptationTarget(10_000_000, baseFps, 1.0, 4_500_000.0)
-        3 -> VideoAdaptationTarget(8_000_000, baseFps, 4.0 / 3.0, 3_500_000.0)
-        else -> VideoAdaptationTarget(5_000_000, baseFps, 3.0 / 2.0, 2_500_000.0)
+        0 -> VideoAdaptationTarget(25_000_000, baseFps, 1.0, 6_000_000.0)
+        1 -> VideoAdaptationTarget(20_000_000, baseFps, 1.0, 5_500_000.0)
+        2 -> VideoAdaptationTarget(16_000_000, baseFps, 1.0, 4_500_000.0)
+        3 -> VideoAdaptationTarget(12_000_000, baseFps, 4.0 / 3.0, 3_500_000.0)
+        else -> VideoAdaptationTarget(10_000_000, baseFps, 3.0 / 2.0, 2_500_000.0)
     }
 
     fun lowLatencyTarget(baseFps: Int, level: Int): VideoAdaptationTarget = when (level.coerceIn(0, 3)) {
