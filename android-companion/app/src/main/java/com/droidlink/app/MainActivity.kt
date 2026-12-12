@@ -666,20 +666,52 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun JoinScreen(code: String, onCode: (String) -> Unit, onConnect: () -> Unit, onBack: () -> Unit) = ScreenFrame("DROID LINK JOIN", onBack) {
         Text("ENTER ROOM CODE", color = mutedText, fontSize = 12.sp, letterSpacing = 2.sp)
-        OutlinedTextField(
-            value = code, onValueChange = onCode, singleLine = true,
-            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (code.length == 6 && !sessionStarting) onConnect() }),
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = neonGreen, unfocusedBorderColor = Color.DarkGray, focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-            modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth()
-        )
+        // TV-friendly digit entry: the Fire TV on-screen keyboard covers the JOIN button, so this
+        // screen draws its own remote-navigable keypad and never opens the system IME.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            repeat(6) { index ->
+                val digit = code.getOrNull(index)?.toString().orEmpty()
+                Box(
+                    Modifier.size(width = 44.dp, height = 44.dp)
+                        .background(panelBlack, RoundedCornerShape(10.dp))
+                        .border(1.dp, if (index == code.length && code.length < 6) neonGreen else Color(0xFF244324), RoundedCornerShape(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) { Text(digit, color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp) }
+            }
+        }
         Text("Enter the 6-digit code shown on the host device.", color = mutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
-        NeonButton(if (sessionStarting) "CONNECTING…" else "JOIN HOST", enabled = !sessionStarting, onClick = onConnect)
-        StatusCard {
+        Column(Modifier.widthIn(max = 380.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "0", "CLR").chunked(3).forEach { keyRow ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    keyRow.forEach { key ->
+                        val view = LocalView.current
+                        Button(
+                            onClick = {
+                                uiFeedback(view)
+                                when (key) {
+                                    "DEL" -> onCode(code.dropLast(1))
+                                    "CLR" -> onCode("")
+                                    else -> if (code.length < 6) onCode(code + key)
+                                }
+                            },
+                            enabled = !sessionStarting,
+                            modifier = Modifier.weight(1f).height(40.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (key.length == 1) Color(0xFF141A14) else Color(0xFF1E241E),
+                                contentColor = if (key.length == 1) Color.White else neonGreen,
+                                disabledContainerColor = Color(0xFF1A1F1A)
+                            )
+                        ) { Text(if (key == "CLR") "CLEAR" else key, fontWeight = FontWeight.Black, fontSize = if (key.length == 1) 20.sp else 12.sp) }
+                    }
+                }
+            }
+        }
+        NeonButton(if (sessionStarting) "CONNECTING…" else "JOIN HOST", enabled = !sessionStarting && code.length == 6, onClick = onConnect)
+        if (sessionStarting || isFailureStatus(clientStatus) || remoteSlotAssignment != null) {
             remoteSlotAssignment?.let { Text("PLAYER ${it.playerSlot}", color = neonGreen, fontWeight = FontWeight.Bold) }
-            Text(friendlyStatus(clientStatus), color = Color.White, textAlign = TextAlign.Center)
-            Text(friendlyAudioStatus(), color = mutedText, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text(friendlyStatus(clientStatus), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text(friendlyAudioStatus(), color = mutedText, fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         if (isFailureStatus(clientStatus)) ErrorActions(
             when {
@@ -695,6 +727,14 @@ class MainActivity : ComponentActivity() {
 
     @Composable private fun VideoScreen() {
         LaunchedEffect(Unit) { Log.i(TAG, "JOIN_ACTIVE_SESSION_SHOWN") }
+        var noFramesNotice by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            delay(9_000L)
+            if (betaDiagnostics.framesDecoded == 0L && betaDiagnostics.framesReceived == 0L) {
+                noFramesNotice = true
+                Log.e(TAG, "NO_VIDEO_FRAMES: connected but zero decoded video frames after 9s")
+            }
+        }
         Box(Modifier.fillMaxSize()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -722,6 +762,12 @@ class MainActivity : ComponentActivity() {
                 onRelease = { view -> releaseRenderer(view, "AndroidView onRelease") }
             )
             if (remoteTrack == null) Text(clientStatus, modifier = Modifier.align(Alignment.Center))
+            if (noFramesNotice && remoteTrack != null) {
+                Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("NO VIDEO RECEIVED", color = Color(0xFFFFC857), fontWeight = FontWeight.Black, fontSize = 20.sp, letterSpacing = 2.sp)
+                    Text("On the host device, allow screen capture and keep DroidLink in the foreground.", color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 
