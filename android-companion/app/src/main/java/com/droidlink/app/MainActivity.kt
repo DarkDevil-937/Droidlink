@@ -722,6 +722,7 @@ class MainActivity : ComponentActivity() {
     @Composable private fun VideoScreen() {
         LaunchedEffect(Unit) { Log.i(TAG, "JOIN_ACTIVE_SESSION_SHOWN") }
         var noFramesNotice by remember { mutableStateOf(false) }
+        var videoAspect by remember { mutableStateOf(0f) }
         LaunchedEffect(Unit) {
             delay(9_000L)
             if (betaDiagnostics.framesDecoded == 0L && betaDiagnostics.framesReceived == 0L) {
@@ -729,9 +730,9 @@ class MainActivity : ComponentActivity() {
                 Log.e(TAG, "NO_VIDEO_FRAMES: connected but zero decoded video frames after 9s")
             }
         }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = if (videoAspect > 0f) Modifier.fillMaxHeight().aspectRatio(videoAspect) else Modifier.fillMaxSize(),
                 factory = { context ->
                     SurfaceViewRenderer(context).apply {
                         releasedRenderers.remove(this)
@@ -741,14 +742,18 @@ class MainActivity : ComponentActivity() {
                             override fun onFrameResolutionChanged(width: Int, height: Int, rotation: Int) {
                                 Log.i(TAG, "Remote video frame size: ${width}x$height rotation=$rotation")
                                 runOnUiThread {
-                                    val rendered = "${width}×${height}"
+                                    val rotated = rotation == 90 || rotation == 270
+                                    val aw = if (rotated) height else width
+                                    val ah = if (rotated) width else height
+                                    if (aw > 0 && ah > 0) videoAspect = aw.toFloat() / ah.toFloat()
+                                    val rendered = "${width}×$height"
                                     betaDiagnostics = betaDiagnostics.copy(resolution = rendered, renderedResolution = rendered)
                                 }
                             }
                         })
-                        setEnableHardwareScaler(true); disableFpsReduction(); setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); setMirror(false)
+                        setEnableHardwareScaler(false); disableFpsReduction(); setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT); setMirror(false)
                         renderer = this
-                        Log.d(TAG, "JOIN_RENDERER_CREATED: renderer=${System.identityHashCode(this)} hardwareScaler=true fpsReduction=disabled directVideoSink=true")
+                        Log.d(TAG, "JOIN_RENDERER_CREATED: renderer=${System.identityHashCode(this)} hardwareScaler=false fpsReduction=disabled directVideoSink=true")
                         remoteTrack?.let { attachTrack(this, it) }
                     }
                 },
