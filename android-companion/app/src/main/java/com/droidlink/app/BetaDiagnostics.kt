@@ -237,6 +237,7 @@ object StreamingLatencyPolicy {
     const val RECEIVE_MAX_DECODE_QUEUE_FRAMES = 2
     const val RECEIVE_FIELD_TRIALS =
         "WebRTC-ForcePlayoutDelay/min_ms:0,max_ms:60/" +
+            "WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:60/" +
             "WebRTC-ZeroPlayoutDelay/min_pacing:4ms,max_decode_queue_size:2/"
 }
 
