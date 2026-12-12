@@ -1007,7 +1007,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS target"; "Balanced" -> "720p / Auto FPS"; else -> "$mirrorResolution long edge / 60 FPS target" })
+                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS"; "Balanced" -> "720p / 30 FPS"; else -> "$mirrorResolution long edge / ${if (mirrorResolution == "720p") "60" else "45"} FPS (hardware cap)" })
                 Text("Mirror resolution", color = mutedText)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MIRROR_RESOLUTIONS.forEach { res ->
@@ -2289,12 +2289,11 @@ class MainActivity : ComponentActivity() {
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val refreshRate = currentRefreshRate()
-        // At high mirror resolutions, cap at 45 fps: the phone encoder and TV decoder both
-        // saturate near there, and measured rendering is HIGHER at 45 (43-52 fps) than at a
-        // 60 target (28 fps), because excess frames only queue and get dropped. 720p keeps 60.
+        // Capture at 60 fps even at high res: phone encoder can ingest 60, sender caps at 45 via adaptation.
+        // This gives fresher frames to the encoder = lower latency. The 45 fps cap is enforced by
+        // VideoQualityPolicy.autoTarget/lowLatencyTarget based on targetLongEdge > 1400.
         val fps = when {
             qualityPreset == "Balanced" -> 30
-            targetLongEdge > 1400 -> 45
             refreshRate >= 50f -> 60
             else -> 30
         }

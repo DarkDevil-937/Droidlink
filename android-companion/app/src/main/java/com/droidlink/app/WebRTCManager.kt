@@ -979,7 +979,7 @@ class WebRtcManager(private val context: Context) {
         val lowLatency = profile == "Low Latency"
         val startBitrate = if (lowLatency) 8_000_000 else 20_000_000
         val maxBitrate = if (lowLatency) 10_000_000 else 25_000_000
-        val minBitrate = if (lowLatency) 6_000_000 else 16_000_000
+        val minBitrate = (maxBitrate * 0.6).toInt().coerceAtLeast(if (lowLatency) 3_000_000 else 8_000_000)
         val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
@@ -1078,7 +1078,8 @@ class WebRtcManager(private val context: Context) {
         val degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
         val parameters = sender.parameters
         parameters.degradationPreference = degradationPreference
-        val minBitrate = if (adaptiveProfile == "Low Latency") 6_000_000 else 16_000_000
+        // Scale minBitrate with maxBitrate so the sender can actually adapt down when network is congested
+        val minBitrate = (target.maxBitrateBps * 0.6).toInt().coerceAtLeast(if (adaptiveProfile == "Low Latency") 3_000_000 else 8_000_000)
         // When this manager owns the source, adapt before encoding so obsolete frames are
         // discarded by WebRTC's VideoSource adapter instead of reaching MediaCodec. Managers
         // that attach shared host media do not own the source and retain the sender-side scale.
