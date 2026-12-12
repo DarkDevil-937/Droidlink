@@ -2275,7 +2275,15 @@ class MainActivity : ComponentActivity() {
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val refreshRate = currentRefreshRate()
-        val fps = when (qualityPreset) { "Balanced" -> 30; else -> if (refreshRate >= 50f) 60 else 30 }
+        // 1080p-class capture is capped at 45 fps: the phone encoder and this class of TV
+        // decoder both sustain ~45, and chasing 60 there only collapses bitrate and inflates
+        // latency. Lower resolutions keep the full 60.
+        val fps = when {
+            qualityPreset == "Balanced" -> 30
+            targetLongEdge >= 1700 -> 45
+            refreshRate >= 50f -> 60
+            else -> 30
+        }
         Log.d(TAG, "Capture profile selected: preset=$qualityPreset mirror=$mirrorResolution longEdge=$targetLongEdge ${width}x$height@$fps source=${sourceWidth}x$sourceHeight refreshRate=$refreshRate")
         return Triple(width, height, fps)
     }
