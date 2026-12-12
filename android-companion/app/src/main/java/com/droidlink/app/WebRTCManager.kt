@@ -28,6 +28,9 @@ class WebRtcManager(private val context: Context) {
         private const val AXIS_CHANNEL = "droidlink-axes"
         private const val VIDEO_STREAM_ID = "DROIDLINK_VIDEO_STREAM"
         private const val AUDIO_STREAM_ID = "DROIDLINK_AUDIO_STREAM"
+        // Constrained High profile, level 4.2 (1920x1080@60). libwebrtc's Android defaults
+        // advertise constrained baseline level 3.1 (42e01f), which caps the stream at 720p30.
+        private const val H264_HIGH_4_2 = "640c2a"
     }
 
     var onControlMessageReceived: ((String) -> Unit)? = null
@@ -769,6 +772,9 @@ class WebRtcManager(private val context: Context) {
                 current.setLocalDescription(object : SimpleSdpObserver() {
                     override fun onSetSuccess() {
                         Log.d(TAG, "Local description set: ${description.type}; videoMLine=${description.description.contains("m=video")}")
+                        description.description.lineSequence()
+                            .filter { it.startsWith("m=video") || it.startsWith("a=fmtp") || it.startsWith("a=rtpmap") }
+                            .forEach { Log.i(TAG, "LOCAL_SDP: $it") }
                         logVideoTransceivers("local ${description.type}")
                         onReady(description.description)
                     }
@@ -777,7 +783,12 @@ class WebRtcManager(private val context: Context) {
             }
             override fun onCreateFailure(error: String?) = onError(error ?: "Failed to create description")
         }
-        if (isOffer) current.createOffer(sdpObserver, MediaConstraints()) else current.createAnswer(sdpObserver, MediaConstraints())
+        if (isOffer) {
+            current.createOffer(sdpObserver, MediaConstraints())
+        } else {
+            preferH264ForAnswer()
+            current.createAnswer(sdpObserver, MediaConstraints())
+        }
     }
 
     fun setRemoteOffer(sdp: String, onSuccess: () -> Unit, onError: (String) -> Unit) = setRemote(SessionDescription.Type.OFFER, sdp, onSuccess, onError)
@@ -1116,10 +1127,43 @@ class WebRtcManager(private val context: Context) {
 
     private fun preferH264WithFallback() {
         val codecs = factory?.getRtpSenderCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO)?.codecs.orEmpty()
-        val ordered = codecs.sortedBy { if (it.name.equals("H264", ignoreCase = true)) 0 else 1 }
+        applyVideoCodecPreference(codecs, "sender")
+    }
+
+    // libwebrtc advertises H264 as constrained baseline 3.1 on Android regardless of what the
+    // platform encoder can do. Level 3.1 caps 1280x720@30, which throttles high-resolution
+    // mirrors and forces baseline (no CABAC) at any bitrate. Advertising High 4.2 lets the
+    // hardware encoder run 1080p-class at 60 fps with better compression.
+    private fun preferH264ForAnswer() {
+        val codecs = factory?.getRtpReceiverCapabilities(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO)?.codecs.orEmpty()
+        applyVideoCodecPreference(codecs, "receiver")
+    }
+
+    private fun applyVideoCodecPreference(codecs: List<RtpCapabilities.CodecCapability>, side: String) {
         val transceiver = peer?.transceivers?.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }
-        val result = if (transceiver != null && ordered.isNotEmpty()) transceiver.setCodecPreferences(ordered) else null
-        Log.d(TAG, "Video codec preference: H264-first with fallback; supported=${ordered.joinToString { it.name }} result=${result?.isSuccess}")
+        if (transceiver == null || codecs.isEmpty()) {
+            Log.w(TAG, "VIDEO_CODEC_PREFERENCE: side=$side skipped transceiver=${transceiver != null} codecs=${codecs.size}")
+            return
+        }
+        fun patched(codec: RtpCapabilities.CodecCapability): RtpCapabilities.CodecCapability {
+            if (!codec.name.equals("H264", ignoreCase = true)) return codec
+            val params = LinkedHashMap(codec.parameters ?: emptyMap())
+            params[VideoCodecInfo.H264_FMTP_PROFILE_LEVEL_ID] = H264_HIGH_4_2
+            params[VideoCodecInfo.H264_FMTP_LEVEL_ASYMMETRY_ALLOWED] = "1"
+            params.putIfAbsent(VideoCodecInfo.H264_FMTP_PACKETIZATION_MODE, "1")
+            return RtpCapabilities.CodecCapability().apply {
+                preferredPayloadType = codec.preferredPayloadType
+                name = codec.name
+                kind = codec.kind
+                clockRate = codec.clockRate
+                numChannels = codec.numChannels
+                mimeType = codec.mimeType
+                parameters = params
+            }
+        }
+        val ordered = codecs.map(::patched).sortedBy { if (it.name.equals("H264", ignoreCase = true)) 0 else 1 }
+        val result = transceiver.setCodecPreferences(ordered)
+        Log.i(TAG, "VIDEO_CODEC_PREFERENCE: side=$side h264ProfileLevel=$H264_HIGH_4_2 result=${result?.isSuccess} codecs=${ordered.joinToString { "${it.name}:${it.parameters?.get(VideoCodecInfo.H264_FMTP_PROFILE_LEVEL_ID) ?: "-"}" }}")
     }
 
     private fun logVideoTransceivers(stage: String) {
