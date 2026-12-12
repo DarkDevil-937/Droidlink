@@ -2275,12 +2275,13 @@ class MainActivity : ComponentActivity() {
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val refreshRate = currentRefreshRate()
-        // 1080p-class capture is capped at 45 fps: the phone encoder and this class of TV
-        // decoder both sustain ~45, and chasing 60 there only collapses bitrate and inflates
-        // latency. Lower resolutions keep the full 60.
+        // Above 720p the capture runs at 30 fps: it is the only cadence that divides 60 Hz
+        // evenly (every frame shown 2 refreshes), which removes the doubled/ghosted look when
+        // scrolling text in apps. The phone encoder and TV decoder also have slack at 30,
+        // keeping latency at its minimum. 60 fps remains available at 720p.
         val fps = when {
             qualityPreset == "Balanced" -> 30
-            targetLongEdge >= 1700 -> 45
+            targetLongEdge > 1400 -> 30
             refreshRate >= 50f -> 60
             else -> 30
         }
