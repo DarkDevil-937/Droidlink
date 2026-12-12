@@ -138,7 +138,7 @@ class WebRtcManager(private val context: Context) {
                 .setFieldTrials(StreamingLatencyPolicy.RECEIVE_FIELD_TRIALS)
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(initializationOptions)
-            Logging.enableLogToDebugOutput(Logging.Severity.LS_INFO)
+            Logging.enableLogToDebugOutput(Logging.Severity.LS_WARNING)
             Log.d(TAG, "VIDEO_RECEIVE_LOW_LATENCY_CONFIG: minPlayoutMs=0 maxPlayoutMs=${StreamingLatencyPolicy.RECEIVE_PLAYOUT_MAX_MS} minDecodePacingMs=${StreamingLatencyPolicy.RECEIVE_MIN_DECODE_PACING_MS} maxDecodeQueueFrames=${StreamingLatencyPolicy.RECEIVE_MAX_DECODE_QUEUE_FRAMES} jitterBuffer=enabled")
             logH264CodecCapabilities()
             Log.i(TAG, "GAMING_PLAYOUT_MODE: avSync=false videoStream=$VIDEO_STREAM_ID audioStream=$AUDIO_STREAM_ID reason=prevent_audio_playout_buffer_from_raising_video_minimum")
