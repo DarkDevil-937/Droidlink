@@ -995,7 +995,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS target"; "Balanced" -> "720p / Auto FPS"; else -> "Automatic (recommended)" })
+                SettingInfo("Resolution / FPS", when (qualityPreset) { "Low Latency" -> "720p / 60 FPS target"; "Balanced" -> "720p / Auto FPS"; else -> "Native up to 1080p / 60 FPS" })
                 SettingInfo("Bitrate", "Automatic WebRTC adaptation")
             }
             SettingSection("AUDIO") {
@@ -2245,7 +2245,10 @@ class MainActivity : ComponentActivity() {
         val metrics = resources.displayMetrics
         val sourceWidth = metrics.widthPixels.coerceAtLeast(2)
         val sourceHeight = metrics.heightPixels.coerceAtLeast(2)
-        val targetLongEdge = 1280.0
+        // Auto mirrors the panel 1:1 with the TV (up to 1920 on the long edge) so the Stick
+        // does not have to upscale a 720p-class capture. Low Latency/Balanced stay at 1280
+        // long edge where the bitrate budget and frame pacing matter more than sharpness.
+        val targetLongEdge = if (qualityPreset == "Auto") 1920.0 else 1280.0
         val scale = minOf(1.0, targetLongEdge / maxOf(sourceWidth, sourceHeight))
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)

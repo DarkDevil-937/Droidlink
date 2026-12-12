@@ -153,11 +153,11 @@ object VideoQualityPolicy {
     const val MAX_AUTO_LEVEL = 4
 
     fun autoTarget(baseFps: Int, level: Int): VideoAdaptationTarget = when (level.coerceIn(0, MAX_AUTO_LEVEL)) {
-        0 -> VideoAdaptationTarget(12_000_000, baseFps, 1.0, 6_000_000.0)
-        1 -> VideoAdaptationTarget(10_000_000, minOf(baseFps, 45), 1.0, 5_000_000.0)
-        2 -> VideoAdaptationTarget(8_000_000, minOf(baseFps, 30), 1.0, 4_000_000.0)
-        3 -> VideoAdaptationTarget(6_000_000, minOf(baseFps, 30), 4.0 / 3.0, 2_500_000.0)
-        else -> VideoAdaptationTarget(3_500_000, minOf(baseFps, 30), 2.0, 1_500_000.0)
+        0 -> VideoAdaptationTarget(16_000_000, baseFps, 1.0, 6_000_000.0)
+        1 -> VideoAdaptationTarget(13_000_000, minOf(baseFps, 45), 1.0, 5_500_000.0)
+        2 -> VideoAdaptationTarget(10_000_000, minOf(baseFps, 30), 1.0, 4_500_000.0)
+        3 -> VideoAdaptationTarget(7_000_000, minOf(baseFps, 30), 4.0 / 3.0, 3_000_000.0)
+        else -> VideoAdaptationTarget(4_000_000, minOf(baseFps, 30), 2.0, 2_000_000.0)
     }
 
     fun lowLatencyTarget(baseFps: Int, level: Int): VideoAdaptationTarget = when (level.coerceIn(0, 3)) {

@@ -965,8 +965,8 @@ class WebRtcManager(private val context: Context) {
 
     private fun configureVideoSender(sender: RtpSender, profile: String, fps: Int) {
         val lowLatency = profile == "Low Latency"
-        val startBitrate = if (lowLatency) 2_500_000 else 6_000_000
-        val maxBitrate = if (lowLatency) 3_500_000 else 12_000_000
+        val startBitrate = if (lowLatency) 2_500_000 else 8_000_000
+        val maxBitrate = if (lowLatency) 3_500_000 else 16_000_000
         val degradationPreference = if (lowLatency) {
             RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
         } else {
