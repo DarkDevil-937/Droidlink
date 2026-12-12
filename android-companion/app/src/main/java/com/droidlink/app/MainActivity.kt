@@ -2289,11 +2289,13 @@ class MainActivity : ComponentActivity() {
         val width = ((sourceWidth * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val height = ((sourceHeight * scale).toInt() / 2 * 2).coerceAtLeast(2)
         val refreshRate = currentRefreshRate()
-        // Capture at 60 fps even at high res: phone encoder can ingest 60, sender caps at 45 via adaptation.
-        // This gives fresher frames to the encoder = lower latency. The 45 fps cap is enforced by
-        // VideoQualityPolicy.autoTarget/lowLatencyTarget based on targetLongEdge > 1400.
+        // At high mirror resolutions, cap at 45 fps: the phone encoder and TV decoder both
+        // saturate near there, and measured rendering is HIGHER at 45 (43-52 fps) than at a
+        // 60 target (28 fps), because excess frames only queue and get dropped. Drops are what
+        // break the H.264 reference chain and produce the ghost/double image. 720p keeps 60.
         val fps = when {
             qualityPreset == "Balanced" -> 30
+            targetLongEdge > 1400 -> 45
             refreshRate >= 50f -> 60
             else -> 30
         }
