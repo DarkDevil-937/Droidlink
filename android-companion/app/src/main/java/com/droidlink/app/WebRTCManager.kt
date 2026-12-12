@@ -768,7 +768,7 @@ class WebRtcManager(private val context: Context) {
         val sdpObserver = object : SimpleSdpObserver() {
             override fun onCreateSuccess(description: SessionDescription?) {
                 description ?: return onError("${if (isOffer) "Offer" else "Answer"} was empty")
-                val patchedSdp = raiseH264Level(description.description)
+                val patchedSdp = capPlayoutDelay(raiseH264Level(description.description))
                 val localDescription = SessionDescription(description.type, patchedSdp)
                 current.setLocalDescription(object : SimpleSdpObserver() {
                     override fun onSetSuccess() {
@@ -1135,6 +1135,22 @@ class WebRtcManager(private val context: Context) {
         if (!sdp.contains(H264_BASELINE_3_1)) return sdp
         Log.i(TAG, "H264_LEVEL_OVERRIDE: $H264_BASELINE_3_1 -> $H264_BASELINE_4_2")
         return sdp.replace(H264_BASELINE_3_1, H264_BASELINE_4_2)
+    }
+
+    // The receiver's jitter buffer grows to whatever the arrival jitter suggests (we have seen
+    // 100-200 ms), and that dominates glass-to-glass latency. The playout-delay SDP attribute is
+    // the supported way to bound it; the WebRTC-ForcePlayoutDelay field trial is not honored for
+    // video in this build.
+    private fun capPlayoutDelay(sdp: String): String {
+        if (sdp.contains("a=playout-delay:")) return sdp
+        val hadTrailing = sdp.endsWith("\r\n")
+        val lines = sdp.removeSuffix("\r\n").split("\r\n")
+        val videoIndex = lines.indexOfFirst { it.startsWith("m=video") }
+        if (videoIndex < 0) return sdp
+        val patched = lines.toMutableList()
+        patched.add(videoIndex + 1, "a=playout-delay:min=0;max=60")
+        Log.i(TAG, "PLAYOUT_DELAY_CAP: min=0 max=60")
+        return patched.joinToString("\r\n") + if (hadTrailing) "\r\n" else ""
     }
 
     private fun logVideoTransceivers(stage: String) {
