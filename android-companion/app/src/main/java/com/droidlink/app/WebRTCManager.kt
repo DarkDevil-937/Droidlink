@@ -83,6 +83,7 @@ class WebRtcManager(private val context: Context) {
     private var statsThread: HandlerThread? = null
     private var statsHandler: Handler? = null
     private var lastStatsTimestampMs = 0L
+    private var lastLoggedCodecSignature: String? = null
     private var lastBytesSent = 0L
     private var lastBytesReceived = 0L
     private var lastFramesDecoded = 0L
@@ -601,9 +602,16 @@ class WebRtcManager(private val context: Context) {
             else -> "UNKNOWN"
         }
         if (pair != null) Log.d(TAG, "SELECTED ICE CANDIDATE PAIR: route=$route pair=$pairText local=${candidateAddress(local)} remote=${candidateAddress(remote)}")
-        if (codec != "unknown") Log.i(TAG, "SELECTED VIDEO CODEC: $codec encoder=${encoderImplementation ?: "unknown"} decoder=${decoderImplementation ?: "unknown"}")
-        Log.d(TAG, "VIDEO_ENCODER_IMPLEMENTATION: ${encoderImplementation ?: "unknown"} type=${codecImplementationType(encoderImplementation)}")
-        Log.i(TAG, "VIDEO_DECODER_IMPLEMENTATION: ${decoderImplementation ?: "unknown"} type=${codecImplementationType(decoderImplementation)}")
+        // Codec identity is stable for a session; log it only when it changes so the logcat
+        // ring buffer is not flooded every stats interval (it was rotating out everything else).
+        val codecSignature = "$codec|$encoderImplementation|$decoderImplementation|$qualityLimitationReason"
+        val codecChanged = codecSignature != lastLoggedCodecSignature
+        if (codecChanged) {
+            lastLoggedCodecSignature = codecSignature
+            if (codec != "unknown") Log.i(TAG, "SELECTED VIDEO CODEC: $codec encoder=${encoderImplementation ?: "unknown"} decoder=${decoderImplementation ?: "unknown"}")
+            Log.d(TAG, "VIDEO_ENCODER_IMPLEMENTATION: ${encoderImplementation ?: "unknown"} type=${codecImplementationType(encoderImplementation)}")
+            Log.i(TAG, "VIDEO_DECODER_IMPLEMENTATION: ${decoderImplementation ?: "unknown"} type=${codecImplementationType(decoderImplementation)}")
+        }
         if (hasOutboundVideo) adaptVideoIfNeeded(now, encodedFps, encodeTimeMs, qualityLimitationReason, rttMs, jitterMs, recentLossPercent = recentPacketLossPercent, availableSendBps = availableSendBps)
         val bitrate = if (hasInboundVideo) receiveBitrate else sendBitrate
         val encodedResolution = if (encodedWidth != null && encodedHeight != null) "${encodedWidth}×${encodedHeight}" else null
@@ -680,7 +688,7 @@ class WebRtcManager(private val context: Context) {
         Log.d(TAG, "WEBRTC STATS: VIDEO BITRATE target=${reportedTargetBitrateBps ?: configuredVideoMaxBitrateBps} send=${sendBitrate ?: "unavailable"} receive=${receiveBitrate ?: "unavailable"} available=${if (hasOutboundVideo) format(availableSendBps) else "not-local-video"} PACKET LOSS total=$packetsLost recentPercent=${format(recentPacketLossPercent)} RTT_MS=${format(rttMs)} JITTER_MS=${format(jitterMs)}")
         Log.d(TAG, "VIDEO_RESOLUTION_PIPELINE: capture=${diagnostics.captureResolution} encoded=${encodedResolution ?: "unavailable"} decoded=${decodedResolution ?: "unavailable"} rendered=${diagnostics.renderedResolution}")
         Log.d(TAG, "VIDEO_FRAME_PIPELINE: captureFps=${format(diagnostics.captureFps)} encodedFps=${format(encodedFps)} receivedFps=${format(receivedFps)} decodedFps=${format(decodedFps)} renderedFps=${format(renderedFps)} framesCaptured=$framesCaptured encoded=$framesEncoded received=$framesReceived decoded=$framesDecoded rendered=${if (hasFramesRenderedStat) framesRendered else "unavailable"}")
-        Log.i(TAG, "VIDEO_CODEC_DIAGNOSTICS: codec=$codec encoder=${encoderImplementation ?: "unknown"}/${codecImplementationType(encoderImplementation)} decoder=${decoderImplementation ?: "unknown"}/${codecImplementationType(decoderImplementation)} qualityLimitation=${qualityLimitationReason ?: "unavailable"}")
+        if (codecChanged) Log.i(TAG, "VIDEO_CODEC_DIAGNOSTICS: codec=$codec encoder=${encoderImplementation ?: "unknown"}/${codecImplementationType(encoderImplementation)} decoder=${decoderImplementation ?: "unknown"}/${codecImplementationType(decoderImplementation)} qualityLimitation=${qualityLimitationReason ?: "unavailable"}")
         Log.d(TAG, "VIDEO_RTCP_DIAGNOSTICS: keyFramesEncoded=$keyFramesEncoded keyFramesDecoded=$keyFramesDecoded nack=$nackCount pli=$pliCount fir=$firCount")
         Log.d(TAG, "VIDEO_ENCODE_FPS: ${format(encodedFps)}")
         Log.d(TAG, "VIDEO_ENCODE_TIME: intervalAvgMs=${format(encodeTimeMs)}")
