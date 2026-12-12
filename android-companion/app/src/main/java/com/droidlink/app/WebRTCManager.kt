@@ -28,8 +28,10 @@ class WebRtcManager(private val context: Context) {
         private const val AXIS_CHANNEL = "droidlink-axes"
         private const val VIDEO_STREAM_ID = "DROIDLINK_VIDEO_STREAM"
         private const val AUDIO_STREAM_ID = "DROIDLINK_AUDIO_STREAM"
-        private const val H264_BASELINE_3_1 = "profile-level-id=42e01f"
-        private const val H264_BASELINE_4_2 = "profile-level-id=42e02a"
+        private const val H264_DEFAULT_PROFILE = "profile-level-id=42e01f"
+        // Constrained High profile, level 4.2: CABAC + 8x8 transform keep chroma and detail
+        // far better than constrained baseline at the same bitrate, and level 4.2 covers 1080p60.
+        private const val H264_HIGH_4_2 = "profile-level-id=640c2a"
     }
 
     var onControlMessageReceived: ((String) -> Unit)? = null
@@ -1126,15 +1128,14 @@ class WebRtcManager(private val context: Context) {
     }
 
     // libwebrtc always advertises and negotiates H264 as constrained baseline level 3.1
-    // (42e01f) on Android, which is spec-capped at 1280x720@30. That is what throttles a
-    // 1080p-class mirror to 30 fps. level-asymmetry-allowed=1 lets the receiver advertise a
-    // higher level than the offerer, so rewriting the level byte keeps the profile identical
-    // (libwebrtc validates H264 profile equality, but not level) and lets the hardware
-    // encoder run level 4.2 = 1080p60.
+    // (42e01f) on Android. Baseline has no CABAC and level 3.1 is spec-capped at 1280x720@30.
+    // We rewrite both SDPs to constrained High 4.2: libwebrtc validates H264 profile equality,
+    // and both ends carry the same value, so negotiation passes; the MTK hardware decoder and
+    // the phone encoder both support High. level-asymmetry-allowed=1 covers mixed peers.
     private fun raiseH264Level(sdp: String): String {
-        if (!sdp.contains(H264_BASELINE_3_1)) return sdp
-        Log.i(TAG, "H264_LEVEL_OVERRIDE: $H264_BASELINE_3_1 -> $H264_BASELINE_4_2")
-        return sdp.replace(H264_BASELINE_3_1, H264_BASELINE_4_2)
+        if (!sdp.contains(H264_DEFAULT_PROFILE) || sdp.contains("profile-level-id=640c")) return sdp
+        Log.i(TAG, "H264_PROFILE_OVERRIDE: $H264_DEFAULT_PROFILE -> $H264_HIGH_4_2")
+        return sdp.replace(H264_DEFAULT_PROFILE, H264_HIGH_4_2)
     }
 
     // The receiver's jitter buffer grows to whatever the arrival jitter suggests (we have seen
